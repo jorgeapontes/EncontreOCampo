@@ -64,7 +64,7 @@ if ($id > 0 && $transportador_id) {
     <link rel="stylesheet" href="../css/transportador/dashboard.css">
     <link rel="stylesheet" href="../css/transportador/entrega_detalhes.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="shortcut icon" href="../../img/logo-nova.png" type="image/x-icon">
+    <link rel="shortcut icon" href="../../img/logo-nova-128.png" type="image/x-icon">
 </head>
 <body>
     <?php $active_nav = ''; require __DIR__ . '/includes/navbar.php'; ?>

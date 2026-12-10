@@ -326,7 +326,7 @@ function registrarLogAcesso($db, $usuarioId, $email, $ip, $sucesso, $motivoFalha
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login - Encontre o Campo</title>
-    <link rel="shortcut icon" href="../img/logo-nova.png" type="image/x-icon">
+    <link rel="shortcut icon" href="../img/logo-nova-128.png" type="image/x-icon">
     <link rel="stylesheet" href="css/login.css?v=<?= @filemtime(__DIR__ . '/css/login.css') ?>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

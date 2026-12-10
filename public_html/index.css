@@ -197,6 +197,14 @@ body {
     margin-top: 70px;
 }
 
+/* Celular/tablet: versão menor da foto de fundo (~185 KB em vez de ~390 KB). */
+@media (max-width: 768px) {
+    .hero {
+        background-image: linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.5)),
+                          url('img/Campo-mobile.jpg');
+    }
+}
+
 .hero-content h1 {
     font-size: 3rem;
     margin-bottom: 10px;

@@ -1,4 +1,9 @@
 <?php
+// Só via linha de comando: este diretório fica dentro do public_html.
+if (php_sapi_name() !== 'cli') {
+    http_response_code(403);
+    exit('Acesso negado.');
+}
 // Script de migração para adicionar coluna embalagem_unidades
 // Uso: php db\migrate_add_embalagem_unidades.php
 

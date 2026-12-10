@@ -381,7 +381,7 @@ if (empty($sucesso) && empty($erro)) {
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <link rel="shortcut icon" href="../img/logo-nova.png" type="image/x-icon">
+    <link rel="shortcut icon" href="../img/logo-nova-128.png" type="image/x-icon">
     <title>Avaliar</title>
     <link rel="stylesheet" href="../index.css">
     <link rel="stylesheet" href="css/avaliar.css">

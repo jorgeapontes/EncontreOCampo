@@ -9,7 +9,7 @@ $conn = $database->getConnection();
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="shortcut icon" href="../img/logo-nova.png" type="image/x-icon">
+    <link rel="shortcut icon" href="../img/logo-nova-128.png" type="image/x-icon">
     <title>Recuperar Senha - Encontre o Campo</title>
     <link rel="stylesheet" href="css/forgot_password.css">
 </head>

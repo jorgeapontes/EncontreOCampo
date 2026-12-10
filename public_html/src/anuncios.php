@@ -83,6 +83,13 @@ $estados_disponiveis = [
     'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'
 ];
 
+// Paginação
+$por_pagina = 24;
+$pagina_atual = max(1, (int)($_GET['pagina'] ?? 1));
+$total_anuncios = 0;
+$total_paginas = 1;
+$erro_carregamento = false;
+
 try {
     /* LÓGICA PRINCIPAL DE FILTRO POR PLANO:
        1. Criamos uma tabela derivada (p) que seleciona todos os produtos ativos.
@@ -133,14 +140,35 @@ try {
         $sql .= " AND " . implode(' AND ', $where_conditions);
     }
 
-    $sql .= " ORDER BY " . $order_by;
-            
+    // Total de resultados (para o contador e a paginação)
+    $stmt_total = $conn->prepare("SELECT COUNT(*) FROM (" . $sql . ") resultado");
+    foreach ($params as $key => $value) $stmt_total->bindValue($key, $value);
+    $stmt_total->execute();
+    $total_anuncios = (int)$stmt_total->fetchColumn();
+    $total_paginas = max(1, (int)ceil($total_anuncios / $por_pagina));
+    $pagina_atual = min($pagina_atual, $total_paginas);
+
+    // p.id como desempate deixa a ordem estável entre as páginas
+    // (sem ele, itens com o mesmo preço/nome podem repetir ou sumir ao paginar).
+    $sql .= " ORDER BY " . $order_by . ", p.id DESC";
+    $sql .= " LIMIT " . (int)$por_pagina . " OFFSET " . (int)(($pagina_atual - 1) * $por_pagina);
+
     $stmt = $conn->prepare($sql);
     foreach ($params as $key => $value) $stmt->bindValue($key, $value);
     $stmt->execute();
     $anuncios = $stmt->fetchAll(PDO::FETCH_ASSOC);
 } catch (PDOException $e) {
-    die("Erro ao carregar anúncios: " . $e->getMessage()); 
+    // Detalhe técnico só no log; o visitante vê a mensagem amigável do template.
+    error_log("anuncios: " . $e->getMessage());
+    $erro_carregamento = true;
+    $anuncios = [];
+}
+
+/** Link para outra página da listagem, mantendo pesquisa, filtros e ordenação. */
+function linkPaginaAnuncios($pagina) {
+    $query = array_merge($_GET, ['pagina' => $pagina > 1 ? $pagina : null]);
+    $qs = http_build_query($query);
+    return 'anuncios' . ($qs !== '' ? '?' . $qs : '');
 }
 
 // Ajusta campos de exibição para compatibilidade com o template
@@ -190,9 +218,32 @@ foreach ($anuncios as &$a) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Anúncios - Encontre Ocampo</title>
+    <?php
+    require_once __DIR__ . '/includes/seo.php';
+    // Canônica: categoria, estado e página são conteúdo distinto e indexável;
+    // pesquisa e ordenação só reorganizam o mesmo conteúdo (e o robots.txt as bloqueia).
+    $seo_query = array_filter([
+        'categoria' => in_array($filtro_categoria, $categorias_disponiveis, true) ? $filtro_categoria : null,
+        'estado'    => in_array($filtro_estado, $estados_disponiveis, true) ? $filtro_estado : null,
+        'pagina'    => $pagina_atual > 1 ? $pagina_atual : null,
+    ]);
+    $seo_titulo = 'Anúncios'
+        . (isset($seo_query['categoria']) ? ' de ' . $seo_query['categoria'] : ' de frutas e produtos do campo')
+        . (isset($seo_query['estado']) ? ' em ' . $seo_query['estado'] : '')
+        . ($pagina_atual > 1 ? ' - Página ' . $pagina_atual : '')
+        . ' | Encontre o Campo';
+    seoHead([
+        'title'       => $seo_titulo,
+        'description' => 'Compre '
+            . (isset($seo_query['categoria']) ? mb_strtolower($seo_query['categoria'], 'UTF-8') : 'frutas e produtos agrícolas')
+            . ' direto do produtor'
+            . (isset($seo_query['estado']) ? ' em ' . $seo_query['estado'] : ', com vendedores de todo o Brasil')
+            . '. Envie sua proposta e negocie preço, quantidade e entrega sem intermediários.',
+        'path'        => '/anuncios' . ($seo_query ? '?' . http_build_query($seo_query) : ''),
+    ]);
+    ?>
     <link rel="stylesheet" href="css/anuncios.css">
-    <link rel="shortcut icon" href="../img/logo-nova.png" type="image/x-icon">
+    <link rel="shortcut icon" href="../img/logo-nova-128.png" type="image/x-icon">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -219,7 +270,7 @@ foreach ($anuncios as &$a) {
                 </h1>
                 <p>
                     <?php if (!empty($termo_pesquisa)): ?>
-                        <?php echo count($anuncios); ?> anúncio(s) encontrado(s)
+                        <?php echo $total_anuncios; ?> anúncio(s) encontrado(s)
                     <?php else: ?>
                         Explore as ofertas dos nossos vendedores
                     <?php endif; ?>
@@ -365,7 +416,15 @@ foreach ($anuncios as &$a) {
             </div>
         </div>
 
-        <?php if (empty($anuncios)): ?>
+        <?php if ($erro_carregamento): ?>
+            <div class="empty-state">
+                <div class="empty-search">
+                    <i class="fas fa-exclamation-triangle fa-3x"></i>
+                    <h3>Não foi possível carregar os anúncios</h3>
+                    <p>Tente novamente em instantes ou <a href="anuncios">recarregue a página</a>.</p>
+                </div>
+            </div>
+        <?php elseif (empty($anuncios)): ?>
             <div class="empty-state">
                 <div class="empty-search">
                     <i class="fas fa-search fa-3x"></i>
@@ -443,6 +502,34 @@ foreach ($anuncios as &$a) {
                 </div>
                 <?php endforeach; ?>
             </div>
+
+            <?php if ($total_paginas > 1):
+                // Mostra a primeira, a última e até 2 páginas de cada lado da atual.
+                $paginas_visiveis = array_unique(array_merge(
+                    [1, $total_paginas],
+                    range(max(1, $pagina_atual - 2), min($total_paginas, $pagina_atual + 2))
+                ));
+                sort($paginas_visiveis);
+            ?>
+            <nav class="paginacao" aria-label="Paginação dos anúncios">
+                <?php if ($pagina_atual > 1): ?>
+                    <a href="<?= htmlspecialchars(linkPaginaAnuncios($pagina_atual - 1)) ?>" class="paginacao-item" rel="prev" aria-label="Página anterior"><i class="fas fa-chevron-left"></i></a>
+                <?php endif; ?>
+
+                <?php $anterior = 0; foreach ($paginas_visiveis as $p): ?>
+                    <?php if ($p - $anterior > 1): ?><span class="paginacao-reticencias">…</span><?php endif; ?>
+                    <?php if ($p == $pagina_atual): ?>
+                        <span class="paginacao-item ativo" aria-current="page"><?= $p ?></span>
+                    <?php else: ?>
+                        <a href="<?= htmlspecialchars(linkPaginaAnuncios($p)) ?>" class="paginacao-item"><?= $p ?></a>
+                    <?php endif; ?>
+                <?php $anterior = $p; endforeach; ?>
+
+                <?php if ($pagina_atual < $total_paginas): ?>
+                    <a href="<?= htmlspecialchars(linkPaginaAnuncios($pagina_atual + 1)) ?>" class="paginacao-item" rel="next" aria-label="Próxima página"><i class="fas fa-chevron-right"></i></a>
+                <?php endif; ?>
+            </nav>
+            <?php endif; ?>
         <?php endif; ?>
     </main>
 

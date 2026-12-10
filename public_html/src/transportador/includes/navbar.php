@@ -56,7 +56,7 @@ if ($mostrar_sino && isset($_SESSION['usuario_id'])) {
         <div class="nav-container">
             <div class="logo">
                 <a href="../../index" class="logo-link">
-                    <img src="../../img/logo-nova.png" alt="Logo">
+                    <img src="../../img/logo-nova-128.png" alt="Logo">
                     <div>
                         <h1>ENCONTRE</h1>
                         <h2>O CAMPO</h2>

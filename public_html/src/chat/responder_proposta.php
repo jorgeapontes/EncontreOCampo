@@ -50,8 +50,10 @@ $conn = $database->getConnection();
 
     $conn->beginTransaction();
     
-    // Buscar informações da proposta
-    $sql_proposta = "SELECT * FROM propostas WHERE ID = :proposta_id";
+    // Buscar informações da proposta. FOR UPDATE trava a linha até o commit:
+    // duas respostas simultâneas à mesma proposta passam a ser processadas
+    // uma de cada vez, e a segunda já enxerga o status atualizado pela primeira.
+    $sql_proposta = "SELECT * FROM propostas WHERE ID = :proposta_id FOR UPDATE";
     $stmt = $conn->prepare($sql_proposta);
     $stmt->bindParam(':proposta_id', $proposta_id, PDO::PARAM_INT);
     $stmt->execute();
@@ -113,25 +115,23 @@ $conn = $database->getConnection();
     
     // Se foi aceita (sem assinatura), verificar estoque
     if ($nova_status === 'aceita') {
-        $sql_estoque = "SELECT estoque FROM produtos WHERE id = :produto_id";
-        $stmt_estoque = $conn->prepare($sql_estoque);
-        $stmt_estoque->bindParam(':produto_id', $proposta['produto_id'], PDO::PARAM_INT);
-        $stmt_estoque->execute();
-        $produto = $stmt_estoque->fetch(PDO::FETCH_ASSOC);
-        
-        if ($produto['estoque'] < $proposta['quantidade_proposta']) {
+        // Baixa atômica: a checagem de saldo e a subtração acontecem no mesmo
+        // UPDATE, então dois aceites simultâneos de propostas diferentes do mesmo
+        // produto não conseguem deixar o estoque negativo.
+        $sql_update_estoque = "UPDATE produtos SET
+                              estoque = estoque - :quantidade
+                              WHERE id = :produto_id
+                              AND estoque >= :quantidade_minima";
+
+        $stmt_update = $conn->prepare($sql_update_estoque);
+        $stmt_update->bindValue(':quantidade', $proposta['quantidade_proposta'], PDO::PARAM_INT);
+        $stmt_update->bindValue(':quantidade_minima', $proposta['quantidade_proposta'], PDO::PARAM_INT);
+        $stmt_update->bindValue(':produto_id', $proposta['produto_id'], PDO::PARAM_INT);
+        $stmt_update->execute();
+
+        if ($stmt_update->rowCount() === 0) {
             throw new Exception('Estoque insuficiente');
         }
-        
-        // Atualizar estoque
-        $sql_update_estoque = "UPDATE produtos SET 
-                              estoque = estoque - :quantidade
-                              WHERE id = :produto_id";
-        
-        $stmt_update = $conn->prepare($sql_update_estoque);
-        $stmt_update->bindParam(':quantidade', $proposta['quantidade_proposta'], PDO::PARAM_INT);
-        $stmt_update->bindParam(':produto_id', $proposta['produto_id'], PDO::PARAM_INT);
-        $stmt_update->execute();
     }
     
     // Se foi cancelada, restaurar o estoque (se estava aceita anteriormente)

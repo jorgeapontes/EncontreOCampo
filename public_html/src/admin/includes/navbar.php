@@ -33,7 +33,7 @@ if (!isset($active_nav)) {
     <div class="nav-container">
         <div class="nav-logo">
             <a href="../../index" class="logo-link">
-                <img src="../../img/logo-nova.png" class="logo" alt="Logo Encontre o Campo">
+                <img src="../../img/logo-nova-128.png" class="logo" alt="Logo Encontre o Campo">
                 <div>
                     <h1>ENCONTRE</h1>
                     <h2>O CAMPO</h2>

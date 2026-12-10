@@ -8,7 +8,7 @@ if (!isset($_GET['vendedor_id'])) {
     exit();
 }
 
-$vendedor_usuario_id = $_GET['vendedor_id']; // Renomeei para ficar claro que é o ID de usuário
+$vendedor_usuario_id = (int)$_GET['vendedor_id']; // Renomeei para ficar claro que é o ID de usuário
 
 // Variáveis de sessão
 $is_logged_in = isset($_SESSION['usuario_id']);
@@ -64,6 +64,7 @@ try {
     $vendedor_info = $stmt_vendedor->fetch(PDO::FETCH_ASSOC);
 
     if (!$vendedor_info) {
+        http_response_code(404);
         die("Vendedor não encontrado ou inativo.");
     }
 
@@ -144,21 +145,49 @@ try {
     }
 
 } catch (PDOException $e) {
-    die("Erro ao carregar informações: " . $e->getMessage());
+    // Detalhe técnico só no log; o visitante vê uma mensagem genérica.
+    error_log("perfil_vendedor: " . $e->getMessage());
+    http_response_code(500);
+    die("Não foi possível carregar o perfil agora. Tente novamente em instantes.");
 }
 
 $foto_perfil_url = $vendedor_info['foto_perfil_url'] ?? '';
+
+// ---- SEO / prévia de compartilhamento ----
+require_once __DIR__ . '/includes/seo.php';
+$seo_nome_vendedor = $vendedor_info['nome_comercial'] ?: $vendedor_info['nome_vendedor'];
+$seo_local = trim(($vendedor_info['cidade'] ?? '') . (!empty($vendedor_info['estado']) ? '/' . $vendedor_info['estado'] : ''), '/');
+$seo_imagem = null;
+if (!empty($foto_perfil_url)) {
+    $caminho_local = (strpos($foto_perfil_url, '../') === 0) ? substr($foto_perfil_url, 3) : $foto_perfil_url;
+    if (file_exists(__DIR__ . '/' . $caminho_local)) {
+        $seo_imagem = seoUrlDeCaminho($foto_perfil_url, '/src/vendedor/');
+    }
+}
+$seo_description = 'Produtos de ' . $seo_nome_vendedor
+    . ($seo_local ? ', produtor em ' . $seo_local : '')
+    . '. ' . $total_anuncios . ($total_anuncios == 1 ? ' anúncio ativo' : ' anúncios ativos')
+    . ($total_avaliacoes > 0 ? ' · nota ' . number_format($media_avaliacao, 1, ',', '') . ' (' . $total_avaliacoes . ' avaliações)' : '')
+    . '. Negocie direto com o produtor no Encontre o Campo.';
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Perfil do Vendedor - Encontre Ocampo</title>
+    <?php
+    seoHead([
+        'title'       => $seo_nome_vendedor . ($seo_local ? ' - ' . $seo_local : '') . ' | Encontre o Campo',
+        'description' => $seo_description,
+        'path'        => '/perfil_vendedor?vendedor_id=' . (int)$vendedor_usuario_id,
+        'image'       => $seo_imagem,
+        'type'        => 'profile',
+    ]);
+    ?>
     <link rel="stylesheet" href="../index.css">
     <link rel="stylesheet" href="css/anuncios.css?v=1.1"> 
     <link rel="stylesheet" href="css/vendedor/perfil.css">
-    <link rel="shortcut icon" href="../img/logo-nova.png" type="image/x-icon">
+    <link rel="shortcut icon" href="../img/logo-nova-128.png" type="image/x-icon">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&family=Zalando+Sans+SemiExpanded:ital,wght@0,200..900;1,200..900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/navbar.css">

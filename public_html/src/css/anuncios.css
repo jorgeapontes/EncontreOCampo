@@ -673,6 +673,49 @@ body {
     overflow: hidden;
 }
 
+/* Paginação */
+.paginacao {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 40px 0 10px;
+}
+
+.paginacao-item {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px; /* área de toque confortável no celular */
+    height: 44px;
+    padding: 0 12px;
+    border-radius: 6px;
+    border: 1px solid var(--primary-light);
+    background: var(--white);
+    color: var(--dark-color);
+    font-weight: 600;
+    text-decoration: none;
+    font-family: "Montserrat", sans-serif;
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+a.paginacao-item:hover,
+a.paginacao-item:focus-visible {
+    background: var(--primary-light);
+}
+
+.paginacao-item.ativo {
+    background: var(--primary-color);
+    border-color: var(--primary-color);
+    color: var(--white);
+}
+
+.paginacao-reticencias {
+    color: var(--text-light);
+    padding: 0 4px;
+}
+
 /* Empty State */
 .empty-state {
     text-align: center;

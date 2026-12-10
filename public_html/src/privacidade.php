@@ -29,10 +29,17 @@ if ($is_logged_in) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Política de Privacidade - Encontre Ocampo</title>
+    <?php
+    require_once __DIR__ . '/includes/seo.php';
+    seoHead([
+        'title'       => 'Política de Privacidade - Encontre o Campo',
+        'description' => 'Como o Encontre o Campo coleta, usa e protege seus dados pessoais, em conformidade com a LGPD.',
+        'path'        => '/privacidade',
+    ]);
+    ?>
     <link rel="stylesheet" href="../index.css">
     <link rel="stylesheet" href="css/termos.css">
-    <link rel="shortcut icon" href="../img/logo-nova.png" type="image/x-icon">
+    <link rel="shortcut icon" href="../img/logo-nova-128.png" type="image/x-icon">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

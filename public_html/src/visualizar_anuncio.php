@@ -367,7 +367,7 @@ $url_volta_favorito = urlencode('../visualizar_anuncio?anuncio_id=' . $anuncio_i
     <meta name="twitter:card" content="summary_large_image">
     <link rel="stylesheet" href="css/comprador/view_ad.css?v=<?= filemtime(__DIR__ . '/css/comprador/view_ad.css') ?>">
     <link rel="stylesheet" href="css/visualizar_anuncio.css?v=<?= filemtime(__DIR__ . '/css/visualizar_anuncio.css') ?>">
-    <link rel="shortcut icon" href="../img/logo-nova.png" type="image/x-icon">
+    <link rel="shortcut icon" href="../img/logo-nova-128.png" type="image/x-icon">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

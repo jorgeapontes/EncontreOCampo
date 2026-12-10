@@ -178,7 +178,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <title>Editar Contraproposta</title>
     <link rel="stylesheet" href="../../index.css">
     <link rel="stylesheet" href="../css/vendedor/propostas.css">
-    <link rel="shortcut icon" href="../../img/logo-nova.png" type="image/x-icon">
+    <link rel="shortcut icon" href="../../img/logo-nova-128.png" type="image/x-icon">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="../css/vendedor/navbar.css">
 </head>

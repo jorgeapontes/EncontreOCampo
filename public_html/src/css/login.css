@@ -28,6 +28,13 @@
             background-image: url('../../img/StockCake-Divided_crop_fields_1762566669_upscaled.jpg');
         }
 
+        /* Celular/tablet: versão menor da foto de fundo (~125 KB em vez de ~425 KB). */
+        @media screen and (max-width: 768px) {
+            body {
+                background-image: url('../../img/login-fundo-mobile.jpg');
+            }
+        }
+
         .container {
             max-width: 1200px;
             margin: 0 auto;

@@ -1,4 +1,9 @@
 <?php
+// Só via linha de comando: este diretório fica dentro do public_html.
+if (php_sapi_name() !== 'cli') {
+    http_response_code(403);
+    exit('Acesso negado.');
+}
 /**
  * Script para gerar JSON com todas as cidades do Brasil
  * Busca dados da API IBGE e salva em cidades_data.json

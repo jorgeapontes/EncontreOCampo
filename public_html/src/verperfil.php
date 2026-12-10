@@ -117,7 +117,7 @@ if ($viewer_id) {
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <link rel="shortcut icon" href="../img/logo-nova.png" type="image/x-icon">
+    <link rel="shortcut icon" href="../img/logo-nova-128.png" type="image/x-icon">
     <title>Ver Perfil - <?php echo htmlspecialchars($user['nome'] ?? 'Usuário'); ?></title>
     <link rel="stylesheet" href="css/vendedor/vendas.css">
     <link rel="stylesheet" href="css/verperfil.css">

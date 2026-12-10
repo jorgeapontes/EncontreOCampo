@@ -39,7 +39,15 @@ try {
     $conn = $database->getConnection();
 
     $conn->beginTransaction();
-    
+
+    // Trava a linha da proposta até o commit. Sem isso, se comprador e vendedor
+    // assinassem ao mesmo tempo, cada transação contaria só a própria assinatura
+    // e a proposta ficaria presa em 'assinando'. Com a trava, a segunda espera a
+    // primeira terminar e já enxerga as duas assinaturas.
+    $stmt_lock = $conn->prepare("SELECT ID FROM propostas WHERE ID = :proposta_id FOR UPDATE");
+    $stmt_lock->bindValue(':proposta_id', $proposta_id, PDO::PARAM_INT);
+    $stmt_lock->execute();
+
     // 1. Verificar se a proposta existe e está no status 'assinando'
     $sql_proposta = "SELECT p.*, 
                     u_comp.nome as comprador_nome,
@@ -123,25 +131,23 @@ try {
             throw new Exception('Erro ao atualizar status da proposta');
         }
         
-        // Atualizar estoque do produto
-        $sql_estoque = "SELECT estoque FROM produtos WHERE id = :produto_id";
-        $stmt_estoque = $conn->prepare($sql_estoque);
-        $stmt_estoque->bindParam(':produto_id', $proposta['produto_id'], PDO::PARAM_INT);
-        $stmt_estoque->execute();
-        $produto_info = $stmt_estoque->fetch(PDO::FETCH_ASSOC);
-        
-        if ($produto_info['estoque'] < $proposta['quantidade_proposta']) {
+        // Atualizar estoque do produto. Baixa atômica: checagem de saldo e
+        // subtração no mesmo UPDATE, para que acordos simultâneos de propostas
+        // diferentes do mesmo produto não deixem o estoque negativo.
+        $sql_update_estoque = "UPDATE produtos SET
+                              estoque = estoque - :quantidade
+                              WHERE id = :produto_id
+                              AND estoque >= :quantidade_minima";
+
+        $stmt_update = $conn->prepare($sql_update_estoque);
+        $stmt_update->bindValue(':quantidade', $proposta['quantidade_proposta'], PDO::PARAM_INT);
+        $stmt_update->bindValue(':quantidade_minima', $proposta['quantidade_proposta'], PDO::PARAM_INT);
+        $stmt_update->bindValue(':produto_id', $proposta['produto_id'], PDO::PARAM_INT);
+        $stmt_update->execute();
+
+        if ($stmt_update->rowCount() === 0) {
             throw new Exception('Estoque insuficiente para concluir a proposta');
         }
-        
-        $sql_update_estoque = "UPDATE produtos SET 
-                              estoque = estoque - :quantidade
-                              WHERE id = :produto_id";
-        
-        $stmt_update = $conn->prepare($sql_update_estoque);
-        $stmt_update->bindParam(':quantidade', $proposta['quantidade_proposta'], PDO::PARAM_INT);
-        $stmt_update->bindParam(':produto_id', $proposta['produto_id'], PDO::PARAM_INT);
-        $stmt_update->execute();
         
         $ambas_assinadas = true;
         

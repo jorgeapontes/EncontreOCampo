@@ -1,4 +1,9 @@
 <?php
+// Só via linha de comando: este diretório fica dentro do public_html.
+if (php_sapi_name() !== 'cli') {
+    http_response_code(403);
+    exit('Acesso negado.');
+}
 // Script de migração para adicionar coluna cidades_atendidas
 // Uso: php db\migrate_add_cidades_atendidas.php
 

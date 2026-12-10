@@ -86,7 +86,7 @@ function precoBR($valor) {
     <meta property="og:image" content="https://encontreocampo.com.br/img/logo-nova.png">
     <meta name="twitter:card" content="summary">
     <link rel="stylesheet" href="index.css?v=<?php echo filemtime(__DIR__ . '/index.css'); ?>">
-    <link rel="shortcut icon" href="img/logo-nova.png" type="image/x-icon">
+    <link rel="shortcut icon" href="img/logo-nova-128.png" type="image/x-icon">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

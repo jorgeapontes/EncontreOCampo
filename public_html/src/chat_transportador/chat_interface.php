@@ -138,7 +138,7 @@ try {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="<?php echo htmlspecialchars(chatCsrfToken()); ?>">
     <title>Chat - Transportador</title>
-    <link rel="shortcut icon" href="../../img/logo-nova.png" type="image/x-icon">
+    <link rel="shortcut icon" href="../../img/logo-nova-128.png" type="image/x-icon">
     <link rel="stylesheet" href="../chat/css/chat.css?v=<?php echo filemtime(__DIR__ . '/../chat/css/chat.css'); ?>">
     <link rel="stylesheet" href="../chat/css/chat_comum.css?v=<?php echo filemtime(__DIR__ . '/../chat/css/chat_comum.css'); ?>">
     <link rel="stylesheet" href="css/chat_interface.css">

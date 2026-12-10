@@ -119,7 +119,8 @@ try {
                 <div class="empty-search">
                     <i class="fas fa-heart-broken fa-3x"></i>
                     <h3>Nenhum favorito ainda</h3>
-                    <p>Você ainda não adicionou nenhum produto aos favoritos.</p>
+                    <p>Toque no <i class="fas fa-heart" aria-hidden="true"></i> de um anúncio para guardá-lo aqui e achar de novo depois.</p>
+                    <p><a href="../anuncios" class="btn-anuncios">Ver anúncios</a></p>
                 </div>
             </div>
         <?php else: ?>
@@ -158,6 +159,7 @@ try {
                                 $imagePath = $produto['imagem_url'] ? htmlspecialchars($produto['imagem_url']) : '../img/placeholder.png';
                                 if (strpos($imagePath, '../../') === 0) $imagePath = substr($imagePath, 3);
                                 if ($produto['imagem_url'] && !file_exists($imagePath)) $imagePath = '../img/placeholder.png';
+                                $imagePath = urlMiniatura($imagePath, __DIR__); // cópia pequena, se existir
                             ?>
                             <img src="<?php echo $imagePath; ?>" alt="Imagem de <?php echo htmlspecialchars($produto['nome']); ?>"
                                 loading="lazy" decoding="async"

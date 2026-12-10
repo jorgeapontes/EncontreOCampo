@@ -46,20 +46,13 @@ if (!$resultado || empty($resultado['caminho'])) {
     exit('Documento não encontrado.');
 }
 
-// Caminho salvo no banco é relativo à raiz do public_html, ex: "uploads/documentos/arquivo.jpg"
+// O banco guarda "uploads/documentos/arquivo.jpg"; o arquivo fica na pasta privada.
+// documentoCaminhoFisico() usa só o nome do arquivo, então o caminho resolvido
+// nunca sai da pasta de documentos (proteção mesmo se o dado do banco for alterado).
 $caminho_relativo = $resultado['caminho'];
-$caminho_absoluto = realpath(__DIR__ . '/../../' . $caminho_relativo);
+$caminho_absoluto = documentoCaminhoFisico($caminho_relativo);
 
-// Garante que o caminho resolvido continua DENTRO da pasta de uploads esperada
-// (proteção extra contra qualquer manipulação, mesmo o dado vindo do banco)
-$pasta_uploads_permitida = realpath(__DIR__ . '/../../uploads/documentos');
-
-if (
-    !$caminho_absoluto ||
-    !$pasta_uploads_permitida ||
-    strpos($caminho_absoluto, $pasta_uploads_permitida) !== 0 ||
-    !is_file($caminho_absoluto)
-) {
+if (!$caminho_absoluto) {
     error_log("Tentativa de acesso a documento inválido/ausente: usuario_id={$usuario_id}, tipo={$tipo}, caminho={$caminho_relativo}");
     http_response_code(404);
     exit('Documento não encontrado.');

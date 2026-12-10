@@ -1479,3 +1479,134 @@ a.paginacao-item:focus-visible {
         width: 100%;
     }
 }
+
+/* ===== Filtros de local e preço, alertas de busca ===== */
+.preco-dropdown {
+    min-width: 280px;
+}
+
+.filtro-campos {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.filtro-campos label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #444;
+    margin-top: 4px;
+}
+
+.filtro-campos select,
+.filtro-campos input[type="text"] {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    font-size: 14px;
+    background: #fff;
+}
+
+.filtro-campos select:disabled,
+.filtro-campos input:disabled {
+    background: #f3f3f3;
+    color: #999;
+}
+
+.filtro-campos .filtro-checkbox {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    font-weight: 400;
+    margin-top: 8px;
+}
+
+.filtro-campos .filtro-checkbox input {
+    margin-top: 3px;
+}
+
+.filtro-preco {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.filtro-preco > div {
+    flex: 1 1 100px;
+}
+
+.filtro-preco .filtro-dica,
+.filtro-preco .btn-aplicar-filtro {
+    flex-basis: 100%;
+}
+
+.filtro-dica {
+    font-size: 12px;
+    color: #777;
+    margin: 2px 0 0;
+}
+
+.btn-aplicar-filtro {
+    margin-top: 8px;
+    background: #2e7d32;
+    color: #fff;
+    border: 0;
+    border-radius: 8px;
+    padding: 9px 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.btn-aplicar-filtro:hover {
+    background: #256628;
+}
+
+.form-criar-alerta {
+    display: inline;
+    margin: 0;
+}
+
+.btn-criar-alerta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #fff8e1;
+    color: #7a5b00;
+    border: 1px solid #ffe082;
+    border-radius: 20px;
+    padding: 5px 12px;
+    font-size: 13px;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.btn-criar-alerta:hover {
+    background: #ffecb3;
+}
+
+.link-meus-alertas {
+    margin: 8px 0 0;
+    font-size: 13px;
+}
+
+.link-meus-alertas a {
+    color: #2e7d32;
+}
+
+@media (max-width: 992px) {
+    .dropdown-content.show.preco-dropdown {
+        top: 520px;
+    }
+}
+
+.sugestoes-vazio {
+    list-style: none;
+    padding: 0;
+    margin: 8px 0 16px;
+    line-height: 1.9;
+}
+
+.sugestoes-vazio a {
+    color: #2e7d32;
+}

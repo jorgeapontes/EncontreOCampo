@@ -110,6 +110,13 @@ function contaApagarArquivo(?string $caminho): bool {
     if (!$caminho || preg_match('#^https?://#i', $caminho)) {
         return false;
     }
+    // Fotos de rosto/documento ficam na pasta privada (veja privado.php)
+    if (strpos(str_replace('\\', '/', $caminho), 'documentos/') !== false && function_exists('documentoCaminhoFisico')) {
+        $documento = documentoCaminhoFisico($caminho);
+        if ($documento) {
+            return @unlink($documento);
+        }
+    }
     $publicHtml = realpath(__DIR__ . '/../..');
     $raizesPermitidas = array_filter([
         realpath($publicHtml . '/uploads'),
@@ -124,6 +131,9 @@ function contaApagarArquivo(?string $caminho): bool {
         }
         foreach ($raizesPermitidas as $raiz) {
             if (strpos($real, $raiz . DIRECTORY_SEPARATOR) === 0) {
+                if (function_exists('apagarMiniatura')) {
+                    apagarMiniatura($real); // foto de anúncio tem cópia pequena em mini/
+                }
                 return @unlink($real);
             }
         }

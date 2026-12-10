@@ -1,6 +1,6 @@
 <?php
 // cron_limpar_documentos_orfaos.php
-// Apaga fotos de rosto/documento em uploads/documentos/ que não pertencem a
+// Apaga fotos de rosto/documento em PASTA_DOCUMENTOS (antes uploads/documentos/) que não pertencem a
 // nenhum usuário (tabela usuarios, colunas foto_*). Elas surgiam quando o
 // cadastro falhava depois do primeiro upload: dado biométrico sem finalidade
 // (LGPD art. 15 e 16). O cadastro agora apaga as fotos na hora quando falha;
@@ -40,9 +40,10 @@ try {
         throw new Exception('Falha na conexão com o banco de dados');
     }
 
-    $pasta = realpath(__DIR__ . '/../../uploads/documentos');
+    // Desde 2026-12: os documentos ficam na pasta privada (PASTA_DOCUMENTOS)
+    $pasta = realpath(PASTA_DOCUMENTOS);
     if (!$pasta) {
-        cronLog('⚠️ Pasta uploads/documentos não existe. Nada a fazer.');
+        cronLog('⚠️ Pasta de documentos (' . PASTA_DOCUMENTOS . ') não existe. Nada a fazer.');
         exit(0);
     }
 

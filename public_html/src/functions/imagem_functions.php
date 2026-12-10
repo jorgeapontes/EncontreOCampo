@@ -9,9 +9,15 @@
 //     sociais (foto de anúncio vira a prévia do link no WhatsApp/Facebook)
 // Sem a extensão GD no servidor (ou com imagem que o GD não abre), guarda o
 // arquivo original como chegou: o upload nunca falha por causa da redução.
+//
+// Miniaturas: as fotos de anúncio (formato 'jpg') ganham também uma cópia pequena
+// em <pasta>/mini/<nome>.webp (lado maior IMAGEM_MINI_LADO px), usada nos cartões
+// das listagens via urlMiniatura(). Sem a miniatura, o cartão usa a foto normal.
 
 const IMAGEM_LADO_MAXIMO = 1600;
 const IMAGEM_QUALIDADE = 80;
+const IMAGEM_MINI_LADO = 480;
+const IMAGEM_MINI_QUALIDADE = 72;
 
 /**
  * Salva a imagem enviada ($tmp, de $_FILES) em $destinoSemExtensao + extensão final.
@@ -25,6 +31,7 @@ function salvarImagemOtimizada(string $tmp, string $destinoSemExtensao, string $
     $tipos = [IMAGETYPE_JPEG => 'imagecreatefromjpeg', IMAGETYPE_PNG => 'imagecreatefrompng',
               IMAGETYPE_WEBP => 'imagecreatefromwebp'];
     $abrir = $info ? ($tipos[$info[2]] ?? null) : null;
+    $fotoDeAnuncio = $formato === 'jpg';
     if ($formato === 'webp' && !function_exists('imagewebp')) {
         $formato = 'jpg';
     }
@@ -77,5 +84,78 @@ function salvarImagemOtimizada(string $tmp, string $destinoSemExtensao, string $
         return null;
     }
     @unlink($tmp);
+    if ($fotoDeAnuncio) {
+        criarMiniatura($destino); // se falhar, o cartão usa a foto normal
+    }
     return $destino;
+}
+
+/** Onde fica a miniatura de uma imagem: produtos/abc.jpg -> produtos/mini/abc.webp */
+function caminhoMiniatura(string $arquivo): string
+{
+    $arquivo = str_replace('\\', '/', $arquivo);
+    $pasta = dirname($arquivo);
+    $nome = pathinfo($arquivo, PATHINFO_FILENAME);
+    return ($pasta === '.' ? '' : $pasta . '/') . 'mini/' . $nome . (function_exists('imagewebp') ? '.webp' : '.jpg');
+}
+
+/** Gera a miniatura da imagem já salva. Retorna o caminho dela, ou null (sem GD, formato estranho...). */
+function criarMiniatura(string $arquivo): ?string
+{
+    $info = @getimagesize($arquivo);
+    $tipos = [IMAGETYPE_JPEG => 'imagecreatefromjpeg', IMAGETYPE_PNG => 'imagecreatefrompng', IMAGETYPE_WEBP => 'imagecreatefromwebp'];
+    $abrir = $info ? ($tipos[$info[2]] ?? null) : null;
+    if (!$abrir || !function_exists($abrir) || !function_exists('imagecreatetruecolor')) {
+        return null;
+    }
+    $imagem = @$abrir($arquivo);
+    if (!$imagem) {
+        return null;
+    }
+    $largura = imagesx($imagem);
+    $altura = imagesy($imagem);
+    $escala = min(1, IMAGEM_MINI_LADO / max($largura, $altura));
+    $novaLargura = max(1, (int) round($largura * $escala));
+    $novaAltura = max(1, (int) round($altura * $escala));
+    $nova = imagecreatetruecolor($novaLargura, $novaAltura);
+    imagefill($nova, 0, 0, imagecolorallocate($nova, 255, 255, 255));
+    imagecopyresampled($nova, $imagem, 0, 0, 0, 0, $novaLargura, $novaAltura, $largura, $altura);
+    unset($imagem);
+
+    $destino = caminhoMiniatura($arquivo);
+    if (!is_dir(dirname($destino)) && !@mkdir(dirname($destino), 0755, true)) {
+        return null;
+    }
+    $ok = function_exists('imagewebp') ? imagewebp($nova, $destino, IMAGEM_MINI_QUALIDADE) : imagejpeg($nova, $destino, IMAGEM_MINI_QUALIDADE + 5);
+    unset($nova);
+    if (!$ok) {
+        @unlink($destino);
+        return null;
+    }
+    return $destino;
+}
+
+/**
+ * Endereço para o cartão de listagem: a miniatura, se ela existir, senão a própria imagem.
+ * $url é o endereço usado na página (ex.: "uploads/produtos/abc.jpg") e $pastaDaPagina
+ * a pasta de onde ele é relativo (normalmente __DIR__ da página).
+ */
+function urlMiniatura(string $url, string $pastaDaPagina): string
+{
+    if ($url === '' || preg_match('#^(https?:)?//#i', $url)) {
+        return $url;
+    }
+    $mini = caminhoMiniatura($url);
+    return is_file(rtrim($pastaDaPagina, '/\\') . '/' . $mini) ? $mini : $url;
+}
+
+/** Apaga a miniatura junto com a imagem (quem apaga a foto do anúncio chama isto também). */
+function apagarMiniatura(string $arquivo): void
+{
+    foreach (['.webp', '.jpg'] as $extensao) {
+        $mini = dirname(str_replace('\\', '/', $arquivo)) . '/mini/' . pathinfo($arquivo, PATHINFO_FILENAME) . $extensao;
+        if (is_file($mini)) {
+            @unlink($mini);
+        }
+    }
 }

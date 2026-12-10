@@ -31,5 +31,7 @@ composer.phar
 
 # Uploads de usuários (fotos de perfil, documentos, comprovantes, chat, etc.)
 # Contêm dados pessoais/sensíveis e não devem ser versionados
-/uploads/
-/src/uploads/
+/uploads/*
+!/uploads/.htaccess
+/src/uploads/*
+!/src/uploads/.htaccess

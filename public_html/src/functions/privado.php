@@ -24,9 +24,44 @@ if (!defined('PASTA_PRIVADA')) {
         require_once __DIR__ . '/monitor_erros.php';
     }
 
+    // Fotos de rosto e documento (dado biométrico, LGPD art. 11) ficam aqui, fora
+    // do alcance do navegador; o admin vê pelo src/admin/ver_documento.php.
+    define('PASTA_DOCUMENTOS', PASTA_PRIVADA . '/documentos');
+
     // Bloqueio de IP e sessões encerradas pelo master (aba Segurança)
     require_once __DIR__ . '/seguranca_functions.php';
 
     // salvarImagemOtimizada(): todo upload de imagem é guardado já reduzido
     require_once __DIR__ . '/imagem_functions.php';
+
+    // flash(): avisos de uma vez só, guardados na sessão (em vez de ?erro= na URL)
+    require_once __DIR__ . '/flash_functions.php';
+
+    // App instalável (manifest + service worker) em toda página HTML
+    require_once __DIR__ . '/pwa_functions.php';
+}
+
+if (!function_exists('documentoCaminhoFisico')) {
+    /**
+     * Arquivo no disco de uma foto de rosto/documento, a partir do valor gravado
+     * em usuarios.foto_* (ex.: "uploads/documentos/abc.jpg"). Esse valor continua
+     * no formato antigo de propósito — não precisa migrar o banco —, mas o arquivo
+     * fica em PASTA_DOCUMENTOS. Só o nome do arquivo é usado, então nenhum valor
+     * do banco consegue apontar para fora da pasta.
+     *
+     * Durante a transição também procura na pasta pública antiga (uploads/documentos).
+     * Retorna null se o arquivo não existir.
+     */
+    function documentoCaminhoFisico(?string $caminhoBanco): ?string {
+        $nome = basename(str_replace('\\', '/', (string) $caminhoBanco));
+        if ($nome === '' || $nome === '.' || $nome === '..' || !preg_match('/^[A-Za-z0-9_.-]+$/', $nome)) {
+            return null;
+        }
+        foreach ([PASTA_DOCUMENTOS, dirname(__DIR__, 2) . '/uploads/documentos'] as $pasta) {
+            if (is_file($pasta . '/' . $nome)) {
+                return $pasta . '/' . $nome;
+            }
+        }
+        return null;
+    }
 }

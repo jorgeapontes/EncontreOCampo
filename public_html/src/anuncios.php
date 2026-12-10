@@ -14,35 +14,28 @@ $database = new Database();
 $conn = $database->getConnection();
 $anuncios = [];
 
-// Parâmetros de filtro e ordenação
-$termo_pesquisa = $_GET['pesquisa'] ?? '';
-$filtro_categoria = $_GET['categoria'] ?? '';
-$filtro_estado = $_GET['estado'] ?? '';
-$ordenacao = $_GET['ordenacao'] ?? 'recentes';
+require_once __DIR__ . '/functions/busca_functions.php';
 
-// Inicializamos o array de condições
-// O status='ativo' será tratado dentro da subquery para gerar o ranking correto
-$where_conditions = [];
-$params = [];
-
-// Filtro por pesquisa
-if (!empty(trim($termo_pesquisa))) {
-    $termo_pesquisa = trim($termo_pesquisa);
-    // Nota: p.nome refere-se à tabela derivada 'p' definida no SQL abaixo
-    $where_conditions[] = "(p.nome LIKE :pesquisa OR p.descricao LIKE :pesquisa OR u.nome LIKE :pesquisa)";
-    $params[':pesquisa'] = '%' . $termo_pesquisa . '%';
+// Filtros (pesquisa, categoria, local, raio, preço, entrega): ver busca_functions.php
+$erro_carregamento = false;
+try {
+    $endereco_comprador = $is_logged_in ? buscaEnderecoUsuario($conn, (int) $usuario_id) : null;
+} catch (PDOException $e) {
+    $endereco_comprador = null;
 }
+$filtros = buscaFiltros($_GET, $endereco_comprador);
+$termo_pesquisa = $filtros['pesquisa'];
+$filtro_categoria = $filtros['categoria'];
+$filtro_estado = $filtros['estado'];
+$ordenacao = in_array($_GET['ordenacao'] ?? '', ['recentes', 'preco_menor', 'preco_maior', 'nome', 'estoque'], true) ? $_GET['ordenacao'] : 'recentes';
 
-// Filtro por categoria
-if (!empty($filtro_categoria)) {
-    $where_conditions[] = "p.categoria = :categoria";
-    $params[':categoria'] = $filtro_categoria;
-}
-
-// Filtro por estado
-if (!empty($filtro_estado)) {
-    $where_conditions[] = "v.estado = :estado";
-    $params[':estado'] = $filtro_estado;
+// O status='ativo' e o limite do plano ficam no SQL base (buscaSqlBase)
+try {
+    [$where_conditions, $params] = buscaCondicoes($conn, $filtros);
+} catch (PDOException $e) {
+    error_log("anuncios (filtros): " . $e->getMessage());
+    $erro_carregamento = true;
+    [$where_conditions, $params] = [['1 = 0'], []];
 }
 
 // Se o usuário estiver logado como vendedor, não mostrar seus próprios anúncios
@@ -72,23 +65,14 @@ switch ($ordenacao) {
 }
 
 // Categorias e Estados disponíveis para filtros
-$categorias_disponiveis = [
-    'Frutas Cítricas', 'Frutas Tropicais', 'Frutas de Caroço',
-    'Frutas Vermelhas', 'Frutas Secas', 'Frutas Exóticas',
-];
-
-$estados_disponiveis = [
-    'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 
-    'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 
-    'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'
-];
+$categorias_disponiveis = BUSCA_CATEGORIAS;
+$estados_disponiveis = BUSCA_ESTADOS;
 
 // Paginação
 $por_pagina = 24;
 $pagina_atual = max(1, (int)($_GET['pagina'] ?? 1));
 $total_anuncios = 0;
 $total_paginas = 1;
-$erro_carregamento = false;
 
 try {
     /* LÓGICA PRINCIPAL DE FILTRO POR PLANO:
@@ -99,7 +83,7 @@ try {
        4. No WHERE final, filtramos: p.rn <= pl.limite_total_anuncios.
        Isso oculta automaticamente os anúncios mais novos que excedem o limite do plano atual.
     */
-    $sql = "SELECT 
+    $sql = buscaSqlBase("
                 p.id, 
                 p.nome AS produto, 
                 p.preco, 
@@ -121,19 +105,10 @@ try {
                 p.data_criacao,
                 v.nome_comercial AS nome_vendedor, 
                 v.estado AS estado_vendedor,
+                v.cidade AS cidade_vendedor,
                 u.id AS vendedor_usuario_id,
                 pl.limite_total_anuncios
-            FROM (
-                SELECT 
-                    produtos.*,
-                    ROW_NUMBER() OVER (PARTITION BY vendedor_id ORDER BY id ASC) as rn
-                FROM produtos 
-                WHERE status = 'ativo'
-            ) p
-            JOIN vendedores v ON p.vendedor_id = v.id 
-            JOIN planos pl ON v.plano_id = pl.id
-            JOIN usuarios u ON v.usuario_id = u.id 
-            WHERE p.rn <= pl.limite_total_anuncios";
+            ");
 
     // Adiciona as condições extras (pesquisa, categoria, estado) se houverem
     if (!empty($where_conditions)) {
@@ -164,11 +139,72 @@ try {
     $anuncios = [];
 }
 
+/** Parâmetros da busca atual (filtros válidos + ordenação), sem os de $remover. */
+function parametrosBusca(array $filtros, string $ordenacao, array $remover = []): array {
+    $parametros = buscaFiltrosParaSalvar($filtros);
+    if ($ordenacao !== 'recentes') {
+        $parametros['ordenacao'] = $ordenacao;
+    }
+    foreach ($remover as $chave) {
+        unset($parametros[$chave]);
+    }
+    return $parametros;
+}
+
+/** Link para a listagem com a busca atual, menos os filtros de $remover. */
+function linkBusca(array $filtros, string $ordenacao, array $remover = [], array $extra = []): string {
+    $qs = http_build_query(array_merge(parametrosBusca($filtros, $ordenacao, $remover), $extra));
+    return 'anuncios' . ($qs !== '' ? '?' . $qs : '');
+}
+
+/** Campos ocultos para um formulário manter os outros filtros. */
+function camposOcultosBusca(array $filtros, string $ordenacao, array $remover = []): string {
+    $html = '';
+    foreach (parametrosBusca($filtros, $ordenacao, $remover) as $chave => $valor) {
+        if (is_float($valor)) {
+            $valor = number_format($valor, 2, '.', '');
+        }
+        $html .= '<input type="hidden" name="' . htmlspecialchars($chave) . '" value="' . htmlspecialchars((string) $valor) . '">';
+    }
+    return $html;
+}
+
+/** Etiquetas dos filtros ativos: [texto, filtros que o "x" remove]. */
+function etiquetasFiltros(array $f): array {
+    $etiquetas = [];
+    if ($f['pesquisa'] !== '') $etiquetas[] = ['"' . $f['pesquisa'] . '"', ['pesquisa']];
+    if ($f['categoria'] !== '') $etiquetas[] = [$f['categoria'], ['categoria']];
+    if ($f['entrega_estado'] !== '') {
+        $etiquetas[] = ['Entrega em ' . ($f['entrega_cidade'] !== '' ? $f['entrega_cidade'] . '/' : '') . $f['entrega_estado'], ['entrega', 'estado', 'cidade', 'raio']];
+    } elseif ($f['cidade'] !== '') {
+        $etiquetas[] = [($f['raio'] ? "Até {$f['raio']} km de " : '') . $f['cidade'] . '/' . $f['estado'], ['cidade', 'raio']];
+        $etiquetas[] = [$f['estado'], ['estado', 'cidade', 'raio']];
+    } elseif ($f['estado'] !== '') {
+        $etiquetas[] = [$f['estado'], ['estado']];
+    }
+    if ($f['preco_min'] !== null || $f['preco_max'] !== null) {
+        $real = fn ($v) => 'R$ ' . number_format($v, 2, ',', '.');
+        $texto = $f['preco_min'] !== null && $f['preco_max'] !== null ? $real($f['preco_min']) . ' a ' . $real($f['preco_max'])
+               : ($f['preco_min'] !== null ? 'A partir de ' . $real($f['preco_min']) : 'Até ' . $real($f['preco_max']));
+        $etiquetas[] = [$texto, ['preco_min', 'preco_max']];
+    }
+    return $etiquetas;
+}
+
 /** Link para outra página da listagem, mantendo pesquisa, filtros e ordenação. */
 function linkPaginaAnuncios($pagina) {
-    $query = array_merge($_GET, ['pagina' => $pagina > 1 ? $pagina : null]);
-    $qs = http_build_query($query);
-    return 'anuncios' . ($qs !== '' ? '?' . $qs : '');
+    global $filtros, $ordenacao;
+    return linkBusca($filtros, $ordenacao, [], $pagina > 1 ? ['pagina' => $pagina] : []);
+}
+
+// Alertas de busca: qualquer usuário logado que compra (não admin/master)
+$pode_criar_alerta = $is_logged_in && in_array($usuario_tipo, ['comprador', 'vendedor', 'transportador'], true);
+$csrf_alertas = '';
+if ($pode_criar_alerta) {
+    if (empty($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+    $csrf_alertas = $_SESSION['csrf_token'];
 }
 
 // Ajusta campos de exibição para compatibilidade com o template
@@ -269,8 +305,8 @@ foreach ($anuncios as &$a) {
                     <?php endif; ?>
                 </h1>
                 <p>
-                    <?php if (!empty($termo_pesquisa)): ?>
-                        <?php echo $total_anuncios; ?> anúncio(s) encontrado(s)
+                    <?php if (buscaTemFiltro($filtros)): ?>
+                        <?php echo $total_anuncios; ?> anúncio(s) encontrado(s) · <?php echo htmlspecialchars(buscaDescricao($filtros)); ?>
                     <?php else: ?>
                         Explore as ofertas dos nossos vendedores
                     <?php endif; ?>
@@ -278,9 +314,12 @@ foreach ($anuncios as &$a) {
             </center>
         </section>
 
+        <?= flashMostrar() ?>
+
         <div class="search-filters-area">
             <div class="search-container">
                 <form action="anuncios" method="GET" class="search-form">
+                    <?= camposOcultosBusca($filtros, $ordenacao, ['pesquisa']) ?>
                     <div class="search-box">
                         <input type="text" 
                                name="pesquisa" 
@@ -302,29 +341,26 @@ foreach ($anuncios as &$a) {
             <div class="filtros-simples">
                 <div class="filtros-botoes">
                     <div class="dropdown">
-                        <button class="filtro-btn">
+                        <button class="filtro-btn" type="button">
                             <i class="fas fa-filter"></i>
-                            Filtrar
+                            Categoria
                             <?php if (!empty($filtro_categoria)): ?>
                                 <span class="filtro-ativo-indicator"></span>
                             <?php endif; ?>
                         </button>
                         <div class="dropdown-content filtro-dropdown">
                             <form method="GET" action="anuncios" class="filtro-form">
-                                <?php if (!empty($termo_pesquisa)): ?> <input type="hidden" name="pesquisa" value="<?= htmlspecialchars($termo_pesquisa) ?>"> <?php endif; ?>
-                                <?php if (!empty($filtro_estado)): ?> <input type="hidden" name="estado" value="<?= htmlspecialchars($filtro_estado) ?>"> <?php endif; ?>
-                                <input type="hidden" name="ordenacao" value="<?= htmlspecialchars($ordenacao) ?>">
-                                
+                                <?= camposOcultosBusca($filtros, $ordenacao, ['categoria']) ?>
                                 <div class="filtro-header">
                                     <span><i class="fas fa-apple-alt"></i> Categorias</span>
                                     <?php if (!empty($filtro_categoria)): ?>
-                                        <a href="anuncios?<?= http_build_query(array_merge($_GET, ['categoria' => null])) ?>" class="remove-filtro">Limpar</a>
+                                        <a href="<?= htmlspecialchars(linkBusca($filtros, $ordenacao, ['categoria'])) ?>" class="remove-filtro">Limpar</a>
                                     <?php endif; ?>
                                 </div>
                                 <div class="categorias-list">
                                     <?php foreach ($categorias_disponiveis as $cat): ?>
                                         <label class="filtro-option">
-                                            <input type="radio" name="categoria" value="<?= htmlspecialchars($cat) ?>" 
+                                            <input type="radio" name="categoria" value="<?= htmlspecialchars($cat) ?>"
                                                 <?= ($filtro_categoria === $cat) ? 'checked' : '' ?> onchange="this.form.submit()">
                                             <span><?= htmlspecialchars($cat) ?></span>
                                         </label>
@@ -335,46 +371,98 @@ foreach ($anuncios as &$a) {
                     </div>
 
                     <div class="dropdown">
-                        <button class="filtro-btn">
+                        <button class="filtro-btn" type="button">
                             <i class="fas fa-map-marker-alt"></i>
                             Localização
-                            <?php if (!empty($filtro_estado)): ?>
+                            <?php if (!empty($filtro_estado) || $filtros['entrega_estado'] !== ''): ?>
                                 <span class="filtro-ativo-indicator"></span>
                             <?php endif; ?>
                         </button>
                         <div class="dropdown-content localizacao-dropdown">
-                            <form method="GET" action="anuncios" class="filtro-form">
-                                <?php if (!empty($termo_pesquisa)): ?> <input type="hidden" name="pesquisa" value="<?= htmlspecialchars($termo_pesquisa) ?>"> <?php endif; ?>
-                                <?php if (!empty($filtro_categoria)): ?> <input type="hidden" name="categoria" value="<?= htmlspecialchars($filtro_categoria) ?>"> <?php endif; ?>
-                                <input type="hidden" name="ordenacao" value="<?= htmlspecialchars($ordenacao) ?>">
-                                
+                            <form method="GET" action="anuncios" class="filtro-form filtro-local">
+                                <?= camposOcultosBusca($filtros, $ordenacao, ['estado', 'cidade', 'raio', 'entrega']) ?>
                                 <div class="filtro-header">
-                                    <span><i class="fas fa-map"></i> Estados</span>
-                                    <?php if (!empty($filtro_estado)): ?>
-                                        <a href="anuncios?<?= http_build_query(array_merge($_GET, ['estado' => null])) ?>" class="remove-filtro">Limpar</a>
+                                    <span><i class="fas fa-map"></i> Onde</span>
+                                    <?php if (!empty($filtro_estado) || $filtros['entrega']): ?>
+                                        <a href="<?= htmlspecialchars(linkBusca($filtros, $ordenacao, ['estado', 'cidade', 'raio', 'entrega'])) ?>" class="remove-filtro">Limpar</a>
                                     <?php endif; ?>
                                 </div>
-                                <div class="estados-grid">
-                                    <?php foreach ($estados_disponiveis as $est): ?>
-                                        <label class="estado-option">
-                                            <input type="radio" name="estado" value="<?= htmlspecialchars($est) ?>" 
-                                                <?= ($filtro_estado === $est) ? 'checked' : '' ?> onchange="this.form.submit()">
-                                            <span class="estado-sigla"><?= htmlspecialchars($est) ?></span>
-                                        </label>
-                                    <?php endforeach; ?>
+                                <div class="filtro-campos">
+                                    <label for="filtroEstado">Estado</label>
+                                    <select name="estado" id="filtroEstado">
+                                        <option value="">Todos</option>
+                                        <?php foreach ($estados_disponiveis as $est): ?>
+                                            <option value="<?= $est ?>" <?= $filtro_estado === $est ? 'selected' : '' ?>><?= $est ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+
+                                    <label for="filtroCidade">Cidade <small>(opcional)</small></label>
+                                    <input type="text" name="cidade" id="filtroCidade" list="listaCidades" maxlength="100" autocomplete="off"
+                                           value="<?= htmlspecialchars($filtros['cidade']) ?>" placeholder="Digite a cidade">
+                                    <datalist id="listaCidades"></datalist>
+
+                                    <label for="filtroRaio">Distância</label>
+                                    <select name="raio" id="filtroRaio">
+                                        <option value="">Só a cidade</option>
+                                        <?php foreach (BUSCA_RAIOS as $km): ?>
+                                            <option value="<?= $km ?>" <?= $filtros['raio'] === $km ? 'selected' : '' ?>>Até <?= $km ?> km</option>
+                                        <?php endforeach; ?>
+                                    </select>
+
+                                    <label class="filtro-checkbox">
+                                        <input type="checkbox" name="entrega" value="1" <?= $filtros['entrega'] ? 'checked' : '' ?>>
+                                        <span>Só vendedores que <strong>entregam</strong> nesse local<?= ($endereco_comprador['estado'] ?? '') !== '' ? ' (sem estado escolhido, usa o seu endereço)' : '' ?></span>
+                                    </label>
+                                    <p class="filtro-dica">Sem essa opção, a busca mostra os vendedores que ficam nesse local.</p>
+                                    <button type="submit" class="btn-aplicar-filtro">Aplicar</button>
                                 </div>
                             </form>
                         </div>
                     </div>
 
                     <div class="dropdown">
-                        <button class="filtro-btn">
+                        <button class="filtro-btn" type="button">
+                            <i class="fas fa-tag"></i>
+                            Preço
+                            <?php if ($filtros['preco_min'] !== null || $filtros['preco_max'] !== null): ?>
+                                <span class="filtro-ativo-indicator"></span>
+                            <?php endif; ?>
+                        </button>
+                        <div class="dropdown-content preco-dropdown">
+                            <form method="GET" action="anuncios" class="filtro-form">
+                                <?= camposOcultosBusca($filtros, $ordenacao, ['preco_min', 'preco_max']) ?>
+                                <div class="filtro-header">
+                                    <span><i class="fas fa-tag"></i> Preço (R$)</span>
+                                    <?php if ($filtros['preco_min'] !== null || $filtros['preco_max'] !== null): ?>
+                                        <a href="<?= htmlspecialchars(linkBusca($filtros, $ordenacao, ['preco_min', 'preco_max'])) ?>" class="remove-filtro">Limpar</a>
+                                    <?php endif; ?>
+                                </div>
+                                <div class="filtro-campos filtro-preco">
+                                    <div>
+                                        <label for="precoMin">Mínimo</label>
+                                        <input type="text" inputmode="decimal" name="preco_min" id="precoMin" placeholder="0,00"
+                                               value="<?= $filtros['preco_min'] !== null ? number_format($filtros['preco_min'], 2, ',', '') : '' ?>">
+                                    </div>
+                                    <div>
+                                        <label for="precoMax">Máximo</label>
+                                        <input type="text" inputmode="decimal" name="preco_max" id="precoMax" placeholder="sem limite"
+                                               value="<?= $filtros['preco_max'] !== null ? number_format($filtros['preco_max'], 2, ',', '') : '' ?>">
+                                    </div>
+                                    <p class="filtro-dica">Preço por unidade de venda (kg, caixa ou unidade), já com desconto.</p>
+                                    <button type="submit" class="btn-aplicar-filtro">Aplicar</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div class="dropdown">
+                        <button class="filtro-btn" type="button">
                             <i class="fas fa-sort"></i>
                             Ordenar
                         </button>
                         <div class="dropdown-content">
                             <form method="GET" action="anuncios">
-                                <?php foreach($_GET as $key => $val): if($key != 'ordenacao') echo "<input type='hidden' name='$key' value='$val'>"; endforeach; ?>
+                                <?= camposOcultosBusca($filtros, $ordenacao, ['ordenacao']) ?>
                                 <div class="ordenacao-options">
                                     <label class="ordenacao-option">
                                         <input type="radio" name="ordenacao" value="recentes" <?= ($ordenacao === 'recentes') ? 'checked' : '' ?> onchange="this.form.submit()">
@@ -394,24 +482,30 @@ foreach ($anuncios as &$a) {
                     </div>
                 </div>
 
-                <?php if (!empty($filtro_categoria) || !empty($filtro_estado)): ?>
+                <?php if (buscaTemFiltro($filtros)): ?>
                     <div class="filtros-ativos">
-                        <?php if (!empty($filtro_categoria)): ?>
+                        <?php foreach (etiquetasFiltros($filtros) as [$rotulo, $remover]): ?>
                             <span class="filtro-ativo-tag">
-                                <?= htmlspecialchars($filtro_categoria) ?>
-                                <a href="anuncios?<?= http_build_query(array_merge($_GET, ['categoria' => null])) ?>"><i class="fas fa-times"></i></a>
+                                <?= htmlspecialchars($rotulo) ?>
+                                <a href="<?= htmlspecialchars(linkBusca($filtros, $ordenacao, $remover)) ?>" aria-label="Remover filtro <?= htmlspecialchars($rotulo) ?>"><i class="fas fa-times" aria-hidden="true"></i></a>
                             </span>
-                        <?php endif; ?>
-                        
-                        <?php if (!empty($filtro_estado)): ?>
-                            <span class="filtro-ativo-tag">
-                                <?= htmlspecialchars($filtro_estado) ?>
-                                <a href="anuncios?<?= http_build_query(array_merge($_GET, ['estado' => null])) ?>"><i class="fas fa-times"></i></a>
-                            </span>
-                        <?php endif; ?>
-                        
+                        <?php endforeach; ?>
                         <a href="anuncios" class="limpar-todos">Limpar tudo</a>
+
+                        <?php if ($pode_criar_alerta): ?>
+                            <form method="POST" action="alertas" class="form-criar-alerta">
+                                <input type="hidden" name="acao" value="salvar">
+                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_alertas) ?>">
+                                <?= camposOcultosBusca($filtros, $ordenacao, ['ordenacao']) ?>
+                                <button type="submit" class="btn-criar-alerta"><i class="fas fa-bell" aria-hidden="true"></i> Me avise de anúncios novos assim</button>
+                            </form>
+                        <?php elseif (!$is_logged_in): ?>
+                            <a href="login" class="btn-criar-alerta"><i class="fas fa-bell" aria-hidden="true"></i> Entre para ser avisado de anúncios novos assim</a>
+                        <?php endif; ?>
                     </div>
+                <?php endif; ?>
+                <?php if ($pode_criar_alerta): ?>
+                    <p class="link-meus-alertas"><a href="alertas"><i class="fas fa-bell" aria-hidden="true"></i> Meus alertas de busca</a></p>
                 <?php endif; ?>
             </div>
         </div>
@@ -427,9 +521,39 @@ foreach ($anuncios as &$a) {
         <?php elseif (empty($anuncios)): ?>
             <div class="empty-state">
                 <div class="empty-search">
-                    <i class="fas fa-search fa-3x"></i>
-                    <h3>Nenhum resultado encontrado</h3>
-                    <p>Tente outros filtros ou <a href="anuncios">veja todos os anúncios</a></p>
+                    <?php if (buscaTemFiltro($filtros)): ?>
+                        <i class="fas fa-search fa-3x" aria-hidden="true"></i>
+                        <h3>Nenhum anúncio com esses filtros agora</h3>
+                        <p>Experimente:</p>
+                        <ul class="sugestoes-vazio">
+                            <?php foreach (etiquetasFiltros($filtros) as [$rotulo, $remover]): ?>
+                                <li><a href="<?= htmlspecialchars(linkBusca($filtros, $ordenacao, $remover)) ?>">tirar o filtro "<?= htmlspecialchars($rotulo) ?>"</a></li>
+                            <?php endforeach; ?>
+                            <?php if ($filtros['cidade'] !== '' && $filtros['raio'] < 200 && !$filtros['entrega']): ?>
+                                <li><a href="<?= htmlspecialchars(linkBusca($filtros, $ordenacao, ['raio'], ['raio' => $filtros['raio'] ? min(200, $filtros['raio'] * 2) : 50])) ?>">procurar mais longe (até <?= $filtros['raio'] ? min(200, $filtros['raio'] * 2) : 50 ?> km)</a></li>
+                            <?php endif; ?>
+                            <li><a href="anuncios">ver todos os anúncios</a></li>
+                        </ul>
+                        <?php if ($pode_criar_alerta): ?>
+                            <form method="POST" action="alertas" class="form-criar-alerta">
+                                <input type="hidden" name="acao" value="salvar">
+                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_alertas) ?>">
+                                <?= camposOcultosBusca($filtros, $ordenacao, ['ordenacao']) ?>
+                                <button type="submit" class="btn-criar-alerta"><i class="fas fa-bell" aria-hidden="true"></i> Me avise quando aparecer um anúncio assim</button>
+                            </form>
+                        <?php elseif (!$is_logged_in): ?>
+                            <p><a href="login" class="btn-criar-alerta"><i class="fas fa-bell" aria-hidden="true"></i> Entre para ser avisado quando aparecer</a></p>
+                        <?php endif; ?>
+                    <?php else: ?>
+                        <i class="fas fa-seedling fa-3x" aria-hidden="true"></i>
+                        <h3>Ainda não há anúncios publicados</h3>
+                        <p>Os produtores estão chegando à plataforma. Volte em breve<?= $pode_criar_alerta ? ' ou ative um alerta numa busca' : '' ?>.</p>
+                        <?php if (!$is_logged_in): ?>
+                            <p>É produtor? <a href="../index#contato">Cadastre-se e publique o primeiro anúncio</a>.</p>
+                        <?php elseif ($usuario_tipo === 'vendedor'): ?>
+                            <p><a href="vendedor/anuncio_novo">Publicar um anúncio</a></p>
+                        <?php endif; ?>
+                    <?php endif; ?>
                 </div>
             </div>
         <?php else: ?>
@@ -452,12 +576,13 @@ foreach ($anuncios as &$a) {
                 ?>
                 <div class="anuncio-card <?= $tem_desconto ? 'card-desconto' : '' ?>" data-url="visualizar_anuncio?anuncio_id=<?= (int)$anuncio['id'] ?>">
                     <div class="card-image">
-                        <span class="categoria-badge"><?= htmlspecialchars($anuncio['categoria']) ?></span>
+                        <span class="categoria-badge"><?= htmlspecialchars((string) $anuncio['categoria']) ?></span>
                         <?php if ($tem_desconto): ?><div class="badge-desconto">-<?= $percentual_off ?>%</div><?php endif; ?>
                         <?php 
                             $imagePath = $anuncio['imagem_url'] ? htmlspecialchars($anuncio['imagem_url']) : '../img/placeholder.png';
                             if (strpos($imagePath, '../') === 0) $imagePath = substr($imagePath, 3);
                             if ($anuncio['imagem_url'] && !file_exists($imagePath)) $imagePath = '../img/placeholder.png';
+                            $imagePath = urlMiniatura($imagePath, __DIR__); // cópia pequena, se existir
                         ?>
                         <img src="<?= $imagePath ?>" alt="<?= htmlspecialchars($anuncio['produto']) ?>" loading="lazy" decoding="async" onerror="this.src='../img/placeholder.png'">
                     </div>
@@ -465,8 +590,8 @@ foreach ($anuncios as &$a) {
                         <div class="card-header">
                             <h3><?= htmlspecialchars($anuncio['produto']) ?></h3>
                             <div class="card-subheader">
-                                <span class="vendedor"><i class="fas fa-store"></i> <?= htmlspecialchars($anuncio['nome_vendedor']) ?></span>
-                                <span><i class="fas fa-map-marker-alt"></i> <?= htmlspecialchars($anuncio['estado_vendedor']) ?></span>
+                                <span class="vendedor"><i class="fas fa-store"></i> <?= htmlspecialchars((string) $anuncio['nome_vendedor']) ?></span>
+                                <span><i class="fas fa-map-marker-alt"></i> <?= htmlspecialchars(trim(($anuncio['cidade_vendedor'] ? $anuncio['cidade_vendedor'] . '/' : '') . $anuncio['estado_vendedor'], '/')) ?></span>
                             </div>
                         </div>
                         <div class="card-body">
@@ -581,6 +706,35 @@ foreach ($anuncios as &$a) {
         }
         document.querySelector('.modal-close').onclick = () => document.getElementById('loginModal').style.display = "none";
         document.querySelectorAll('.open-login-modal').forEach(b => b.onclick = () => document.getElementById('loginModal').style.display = "block");
+
+        // Filtro de local: sugestões de cidade do estado escolhido (lista do IBGE já usada na logística)
+        const selectEstado = document.getElementById('filtroEstado');
+        const campoCidade = document.getElementById('filtroCidade');
+        const listaCidades = document.getElementById('listaCidades');
+        let cidadesPorEstado = null;
+        function atualizarCidades() {
+            const uf = selectEstado.value;
+            campoCidade.disabled = !uf;
+            document.getElementById('filtroRaio').disabled = !uf;
+            listaCidades.innerHTML = '';
+            if (!uf) return;
+            const preencher = () => {
+                (cidadesPorEstado[uf] || []).forEach(nome => {
+                    const opcao = document.createElement('option');
+                    opcao.value = nome;
+                    listaCidades.appendChild(opcao);
+                });
+            };
+            if (cidadesPorEstado) return preencher();
+            fetch('vendedor/cidades_data.json')
+                .then(r => r.ok ? r.json() : {})
+                .then(dados => { cidadesPorEstado = dados || {}; preencher(); })
+                .catch(() => { cidadesPorEstado = {}; });
+        }
+        if (selectEstado && campoCidade) {
+            selectEstado.addEventListener('change', () => { campoCidade.value = ''; atualizarCidades(); });
+            atualizarCidades();
+        }
 
         // Cards clicáveis
         document.querySelectorAll('.anuncio-card').forEach(card => {

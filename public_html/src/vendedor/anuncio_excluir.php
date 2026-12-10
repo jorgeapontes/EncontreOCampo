@@ -53,6 +53,7 @@ try {
         $caminho_imagem = realpath(dirname(__FILE__) . '/../' . $anuncio['imagem_url']);
         if ($caminho_imagem && file_exists($caminho_imagem)) {
             @unlink($caminho_imagem);
+            apagarMiniatura($caminho_imagem);
         }
     }
     

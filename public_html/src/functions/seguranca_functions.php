@@ -65,6 +65,11 @@ function encerrarSessoesUsuario(int $usuarioId): bool
 /** Chamado pelo conexao.php depois do session_start(): derruba a sessão se ela foi encerrada pelo master. */
 function verificarSessaoEncerrada(): void
 {
+    // Chamada pelo conexao.php logo depois do session_start(): também liga a ponte
+    // das mensagens de redirecionamento (?erro= na URL -> sessão; flash_functions.php)
+    if (function_exists('flashUrlIniciar')) {
+        flashUrlIniciar();
+    }
     if (PHP_SAPI === 'cli' || empty($_SESSION['usuario_id']) || !is_file(SEG_ARQUIVO_SESSOES)) {
         return;
     }

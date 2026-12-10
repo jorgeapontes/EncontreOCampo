@@ -297,6 +297,7 @@ $seo_description = 'Produtos de ' . $seo_nome_vendedor
                                         if (strpos($imagePath, '../') === 0) {
                                             $imagePath = substr($imagePath, 3);
                                         }
+                                        $imagePath = urlMiniatura($imagePath, __DIR__); // cópia pequena, se existir
                                     ?>
                                     <img src="<?php echo $imagePath; ?>"
                                          alt="Imagem de <?php echo htmlspecialchars($anuncio['produto']); ?>"

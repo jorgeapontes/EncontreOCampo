@@ -232,6 +232,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         if ($path) {
                             $db->prepare("DELETE FROM produto_imagens WHERE id = :id")->execute([':id' => $img_id]);
                             if (file_exists($path)) @unlink($path);
+                            apagarMiniatura($path);
                         }
                     }
                 }
@@ -651,7 +652,7 @@ $categorias_disponiveis = [
                     div.dataset.index = index;
                     
                     div.innerHTML = `
-                        <img src="${img.url}">
+                        <img src="${img.url}" alt="Foto ${index + 1} do anúncio">
                         <button type="button" class="btn-acao principal ${index === 0 ? 'active' : ''}" onclick="setAsCover(${index})" title="${index === 0 ? 'Esta é a foto principal' : 'Definir como foto principal'}">
                             <i class="fas fa-star"></i>
                         </button>

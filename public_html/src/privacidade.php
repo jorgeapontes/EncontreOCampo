@@ -182,7 +182,7 @@ if ($is_logged_in) {
                     <li>Logs de acesso (IP, data/hora e navegador de cada login): 6 meses, conforme o Marco Civil da Internet (Lei nº 12.965/2014, art. 15).</li>
                     <li>Registro das ações dos administradores: 1 ano, com o endereço IP parcialmente ocultado. O registro de que um pedido seu sobre dados pessoais foi atendido é mantido como comprovação desse atendimento.</li>
                     <li>Notificações do painel já lidas: 6 meses.</li>
-                    <li>Registros técnicos de erro: apagados automaticamente à medida que novos registros são gerados.</li>
+                    <li>Registros técnicos de erro: apagados automaticamente após 30 dias. Falhas graves do sistema podem ser guardadas até a correção, sem o número da conta do usuário.</li>
                     <li>Backups do banco de dados: substituídos periodicamente; o mais antigo tem até 6 meses.</li>
                 </ul>
                 <p><strong>Exclusão da conta:</strong> ao excluir sua conta, seu nome, e-mail, CPF/CNPJ, endereço, telefones, dados do veículo, foto de perfil e fotos de documento são apagados ou anonimizados imediatamente. As conversas e propostas das quais você participou continuam disponíveis para a outra parte da negociação, que também tem direito a esse histórico, mas sem os seus dados de identificação.</p>

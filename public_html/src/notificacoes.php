@@ -131,7 +131,10 @@ function urlNotificacao($url) {
             <div class="empty-state">
                 <i class="fas fa-bell-slash"></i>
                 <h3>Nenhuma notificação</h3>
-                <p>Quando você tiver notificações, elas aparecerão aqui.</p>
+                <p>Propostas, mensagens e avisos da sua conta aparecem aqui.</p>
+                <?php if (in_array($_SESSION['usuario_tipo'] ?? '', ['comprador', 'vendedor', 'transportador'], true)): ?>
+                    <p>Dica: em <a href="anuncios">Anúncios</a>, salve uma busca como alerta e seja avisado aqui quando aparecer um produto novo.</p>
+                <?php endif; ?>
             </div>
         <?php else: ?>
             <div class="notificacoes-list">

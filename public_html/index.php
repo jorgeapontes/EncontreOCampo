@@ -58,7 +58,7 @@ function imagemAnuncioHome($caminho) {
     $relativo = ltrim(str_replace('../', '', $caminho), '/');
     foreach ([$relativo, 'uploads/' . basename($relativo), 'src/' . $relativo] as $candidato) {
         if (is_file(__DIR__ . '/' . $candidato)) {
-            return $candidato;
+            return urlMiniatura($candidato, __DIR__); // cópia pequena, se existir
         }
     }
     return $placeholder;

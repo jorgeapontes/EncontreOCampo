@@ -349,6 +349,8 @@ try {
                         </p>
                         <?php if (!$mostrar_arquivados && $filtro === 'nao-lidos'): ?>
                             <a href="meus_chats?aba=ativos" class="btn-anuncios">Ver Todas as Conversas</a>
+                        <?php elseif (!$mostrar_arquivados): ?>
+                            <a href="../anuncios" class="btn-anuncios">Encontrar produtos</a>
                         <?php endif; ?>
                     </div>
                 <?php endif; ?>

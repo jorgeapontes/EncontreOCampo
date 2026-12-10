@@ -67,7 +67,7 @@ try {
             // Se o arquivo existe localmente, usa URL relativa
             if (file_exists($imagem_path)) {
                 // URL relativa ao projeto
-                $produto['imagem_url'] = $project_root . '/' . $imagem_path;
+                $produto['imagem_url'] = $project_root . '/' . urlMiniatura($imagem_path, __DIR__);
             } else {
                 // Se não existe, tenta encontrar em outras localizações possíveis
                 $possible_paths = [
@@ -80,7 +80,7 @@ try {
                 $found = false;
                 foreach ($possible_paths as $path) {
                     if (file_exists($path)) {
-                        $produto['imagem_url'] = $project_root . '/' . $path;
+                        $produto['imagem_url'] = $project_root . '/' . urlMiniatura($path, __DIR__);
                         $found = true;
                         break;
                     }

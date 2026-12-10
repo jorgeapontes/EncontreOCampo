@@ -114,6 +114,7 @@ function handleUpload($db, $produto_id) {
             } else {
                 // Remover arquivo se falhar ao inserir no banco
                 unlink($destino_servidor);
+                apagarMiniatura($destino_servidor);
                 echo json_encode(['success' => false, 'message' => 'Erro ao salvar imagem no banco de dados.']);
             }
         } else {
@@ -157,6 +158,7 @@ function handleDelete($db, $produto_id, $imagem_id) {
         // Remover arquivo físico
         if (file_exists($imagem['imagem_url'])) {
             unlink($imagem['imagem_url']);
+            apagarMiniatura($imagem['imagem_url']);
         }
         
         // Se era a imagem principal, definir a primeira imagem restante como principal

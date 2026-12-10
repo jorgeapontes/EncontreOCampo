@@ -141,8 +141,14 @@ rsort($backups);
 $idadeBackup = $backups ? (time() - filemtime($backups[0])) / 86400 : null;
 $marcar($g, $idadeBackup !== null && $idadeBackup <= 8 ? 'ok' : 'problema', 'Backup recente', $idadeBackup === null ? 'Nenhum backup ainda.' : 'Último ' . tempo_atras(filemtime($backups[0])) . '.');
 $marcar($g, (int) obterConfig('limite_disco_mb', '0') > 0 ? 'ok' : 'atencao', 'Limite de disco configurado', (int) obterConfig('limite_disco_mb', '0') > 0 ? obterConfig('limite_disco_mb') . ' MB (alerta em 80%).' : 'Não configurado (Configurações): sem alerta de disco cheio.');
-$pastasSemEscrita = array_filter(['uploads', 'uploads/documentos', 'src/uploads'], fn ($p) => is_dir("$raiz/$p") && !is_writable("$raiz/$p"));
-$marcar($g, $pastasSemEscrita ? 'problema' : 'ok', 'Pastas de upload aceitam escrita', $pastasSemEscrita ? 'Sem permissão: ' . implode(', ', $pastasSemEscrita) . ' (fotos e documentos não vão salvar).' : 'uploads/, uploads/documentos e src/uploads OK.');
+$pastasSemEscrita = array_filter(['uploads', 'src/uploads'], fn ($p) => is_dir("$raiz/$p") && !is_writable("$raiz/$p"));
+if (is_dir(PASTA_DOCUMENTOS) && !is_writable(PASTA_DOCUMENTOS)) {
+    $pastasSemEscrita[] = 'privado/documentos';
+}
+$marcar($g, $pastasSemEscrita ? 'problema' : 'ok', 'Pastas de upload aceitam escrita', $pastasSemEscrita ? 'Sem permissão: ' . implode(', ', $pastasSemEscrita) . ' (fotos e documentos não vão salvar).' : 'uploads/, src/uploads e privado/documentos OK.');
+// Documentos de identidade não podem ficar na pasta pública (qualquer um com o link abriria)
+$documentosPublicos = glob("$raiz/uploads/documentos/*.{jpg,jpeg,png,webp,JPG,JPEG,PNG,WEBP}", GLOB_BRACE) ?: [];
+$marcar($g, $documentosPublicos ? 'problema' : 'ok', 'Documentos fora da pasta pública', $documentosPublicos ? count($documentosPublicos) . ' foto(s) de documento ainda em uploads/documentos. Rode: php src/scripts/mover_documentos_privados.php --aplicar' : 'Fotos de rosto e documento ficam na pasta privada.');
 
 $contagem = ['ok' => 0, 'atencao' => 0, 'problema' => 0];
 foreach ($itens as $lista) {

@@ -155,7 +155,7 @@ foreach ($arquivosLegados as $arquivo) {
 // 2b. ARQUIVOS "error_log" ESPALHADOS PELAS PASTAS
 // Antes o PHP criava um error_log em cada pasta que dava erro. Desde
 // 2026-10-27 tudo vai para o log único da pasta privada (src/functions/privado.php,
-// rotacionado pelo cron_limpar_banco), então estes são sobras: apaga os parados
+// limpo pelo cron_limpar_banco: 30 dias), então estes são sobras: apaga os parados
 // há mais de 30 dias e os que passaram de 5 MB.
 // ------------------------------------------------------------
 $iterador = new RecursiveIteratorIterator(

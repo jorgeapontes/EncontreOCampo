@@ -142,7 +142,8 @@ try {
             
             <?php if (empty($anuncios)): ?>
                 <div class="empty-state">
-                    <p>Você ainda não tem anúncios cadastrados.</p>
+                    <p>Você ainda não tem anúncios cadastrados. Publique o primeiro: leva poucos minutos e os compradores já podem encontrá-lo.</p>
+                    <p><a href="anuncio_novo" class="cta-button">Publicar anúncio</a></p>
                 </div>
             <?php else: ?>
                 <table>
@@ -192,8 +193,10 @@ try {
                                         <?php
                                         $img = $anuncio['imagem_url'] ?: '../img/placeholder.png';
                                         if (empty($img)) $img = '../img/placeholder.png';
+                                        $img = urlMiniatura($img, __DIR__); // cópia pequena, se existir
                                         ?>
                                         <img src="<?php echo htmlspecialchars($img); ?>"
+                                             alt="<?php echo htmlspecialchars($anuncio['nome']); ?>"
                                              class="produto-thumb-img"
                                              onerror="this.src='../img/placeholder.png';">
                                         <div>
@@ -203,7 +206,7 @@ try {
                                         </div>
                                     </div>
                                 </td>
-                                <td><?php echo htmlspecialchars($anuncio['categoria']); ?></td>
+                                <td><?php echo htmlspecialchars((string) $anuncio['categoria']); ?></td>
                                 <td>R$ <?php echo number_format($preco_final, 2, ',', '.'); ?></td>
                                 <td><?php echo htmlspecialchars($anuncio['quantidade_disponivel']); ?></td>
                                 

@@ -237,6 +237,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 
                 $db->commit();
+                // Avisa quem tem alerta de busca que combina com o anúncio (nunca impede a publicação)
+                if ($status === 'ativo') {
+                    require_once __DIR__ . '/../functions/busca_functions.php';
+                    alertasAvisarNovoAnuncio($db, (int) $produto_id);
+                }
                 $_SESSION['mensagem_anuncio_sucesso'] = "Anúncio criado com sucesso!";
                 header("Location: anuncios");
                 exit();
@@ -246,7 +251,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } catch (Exception $e) {
             $db->rollBack();
             // Limpar imagens
-            foreach ($imagens_temp as $img) { if (file_exists($img)) unlink($img); }
+            foreach ($imagens_temp as $img) { if (file_exists($img)) unlink($img); apagarMiniatura($img); }
             $mensagem_erro = "Erro ao salvar: " . $e->getMessage();
         }
     }
@@ -528,7 +533,7 @@ $preco_formatado = number_format((float)$preco, 2, ',', '');
                         div.dataset.index = index;
 
                         div.innerHTML = `
-                            <img src="${e.target.result}">
+                            <img src="${e.target.result}" alt="Foto ${index + 1} escolhida">
                             <button type="button" class="btn-acao principal ${index === primaryIndex ? 'active' : ''}" onclick="setPrimary(${index})">
                                 <i class="fas fa-star"></i>
                             </button>

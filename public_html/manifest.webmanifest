@@ -1,0 +1,15 @@
+{
+  "name": "Encontre o Campo",
+  "short_name": "Encontre o Campo",
+  "description": "Marketplace que conecta produtores rurais, compradores e transportadores.",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2e7d32",
+  "icons": [
+    { "src": "img/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "img/logo-nova.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

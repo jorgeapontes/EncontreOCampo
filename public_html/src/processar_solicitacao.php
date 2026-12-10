@@ -693,10 +693,11 @@ function uploadFoto($file, $tipo_usuario, $tipo_foto) {
         throw new Exception("Arquivo {$tipo_foto} muito grande. Máximo: 10MB");
     }
     
-    // Criar diretório se não existir
-    $diretorio_base = __DIR__ . '/../uploads/documentos/';
+    // Criar diretório se não existir. Fica na pasta privada (fora do public_html):
+    // ninguém abre a foto pela URL, só o admin pelo ver_documento.php.
+    $diretorio_base = PASTA_DOCUMENTOS . '/';
     if (!is_dir($diretorio_base)) {
-        if (!mkdir($diretorio_base, 0755, true)) {
+        if (!mkdir($diretorio_base, 0750, true)) {
             logError("Falha ao criar diretório: " . $diretorio_base);
             throw new Exception("Erro ao processar arquivo. Contate o suporte.");
         }
@@ -739,6 +740,8 @@ function uploadFoto($file, $tipo_usuario, $tipo_foto) {
         'reduzida' => $reduzida
     ]);
     
+    // O banco guarda "uploads/documentos/<nome>" (formato histórico); o arquivo
+    // em si está em PASTA_DOCUMENTOS — veja documentoCaminhoFisico().
     return 'uploads/documentos/' . $nome_arquivo;
 }
 
@@ -1131,8 +1134,8 @@ register_shutdown_function(function () use (&$fotos, &$cadastroConcluido) {
         return;
     }
     foreach ($fotos as $caminho) {
-        $arquivo = __DIR__ . '/../' . $caminho;
-        if (strpos($caminho, 'uploads/documentos/') === 0 && is_file($arquivo)) {
+        $arquivo = strpos($caminho, 'uploads/documentos/') === 0 ? documentoCaminhoFisico($caminho) : null;
+        if ($arquivo) {
             @unlink($arquivo);
         }
     }

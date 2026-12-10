@@ -401,7 +401,7 @@ document.addEventListener("DOMContentLoaded", function () {
                                         <div class="data-field foto-doc-field">
                                             <div class="field-label foto-doc-label">Foto do Rosto</div>
                                             <div class="foto-doc-preview">
-                                                <img src="../../${usuario.foto_rosto}" alt="Foto do Rosto" class="foto-doc-img" onclick="abrirImagemGrande('../../${usuario.foto_rosto}', 'Foto do Rosto')">
+                                                <img src="ver_documento?usuario_id=${userId}&tipo=rosto" alt="Foto do Rosto" class="foto-doc-img" onclick="abrirImagemGrande('ver_documento?usuario_id=${userId}&tipo=rosto', 'Foto do Rosto')">
                                             </div>
                                         </div>
                                     ` : ''}
@@ -409,7 +409,7 @@ document.addEventListener("DOMContentLoaded", function () {
                                         <div class="data-field foto-doc-field">
                                             <div class="field-label foto-doc-label">Documento - Frente</div>
                                             <div class="foto-doc-preview">
-                                                <img src="../../${usuario.foto_documento_frente}" alt="Documento Frente" class="foto-doc-img" onclick="abrirImagemGrande('../../${usuario.foto_documento_frente}', 'Documento - Frente')">
+                                                <img src="ver_documento?usuario_id=${userId}&tipo=frente" alt="Documento Frente" class="foto-doc-img" onclick="abrirImagemGrande('ver_documento?usuario_id=${userId}&tipo=frente', 'Documento - Frente')">
                                             </div>
                                         </div>
                                     ` : ''}
@@ -417,7 +417,7 @@ document.addEventListener("DOMContentLoaded", function () {
                                         <div class="data-field foto-doc-field">
                                             <div class="field-label foto-doc-label">Documento - Verso</div>
                                             <div class="foto-doc-preview">
-                                                <img src="../../${usuario.foto_documento_verso}" alt="Documento Verso" class="foto-doc-img" onclick="abrirImagemGrande('../../${usuario.foto_documento_verso}', 'Documento - Verso')">
+                                                <img src="ver_documento?usuario_id=${userId}&tipo=verso" alt="Documento Verso" class="foto-doc-img" onclick="abrirImagemGrande('ver_documento?usuario_id=${userId}&tipo=verso', 'Documento - Verso')">
                                             </div>
                                         </div>
                                     ` : ''}

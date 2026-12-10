@@ -375,7 +375,7 @@ try {
                         <?php endforeach; ?>
                     </div>
                 <?php else: ?>
-                    <p class="empty-state">Nenhum pedido aceito para exibir.</p>
+                    <div class="empty-state"><p>Nenhum pedido aceito ainda. Quando você aceitar uma proposta de compra, o pedido aparece aqui.</p><p><a href="propostas">Ver propostas recebidas</a></p></div>
                 <?php endif; ?>
             </div>
         </section>

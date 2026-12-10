@@ -293,6 +293,19 @@ h1, h2, h3, h4, h6 {
     font-weight: 600;
 }
 
+/* Erros críticos guardados: data e botão "Resolvido" em cima de cada um */
+.log-criticos .cabecalho-critico {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+    font-family: inherit;
+    font-weight: 400;
+    color: #6c757d;
+}
+
 table.em-cartoes td.resumo-cron {
     text-align: left;
     min-width: 0;

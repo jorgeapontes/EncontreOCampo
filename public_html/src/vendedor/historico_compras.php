@@ -213,7 +213,7 @@ try {
                         <?php endforeach; ?>
                     </div>
                 <?php else: ?>
-                    <p class="empty-state">Nenhuma compra registrada para exibir.</p>
+                    <div class="empty-state"><p>Nenhuma compra registrada ainda.</p><p><a href="../anuncios">Ver anúncios de outros produtores</a></p></div>
                 <?php endif; ?>
             </div>
         </section>

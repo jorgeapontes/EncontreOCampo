@@ -8,6 +8,7 @@
  */
 require_once __DIR__ . '/includes/comum.php';
 require_once __DIR__ . '/../functions/seguranca_functions.php';
+require_once __DIR__ . '/../functions/log_erros_functions.php';
 
 // ===== Configurações (e-mail de alerta, limite de disco e resumo semanal) =====
 if($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['acao'] ?? '') === 'configuracoes') {
@@ -86,6 +87,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['acao'] ?? '') === 'resumo_
         avisar('danger', 'O envio falhou. O motivo foi registrado na seção Erros.');
     }
     header('Location: monitoramento?aba=configuracoes');
+    exit;
+}
+
+// ===== Erro crítico guardado: o master apaga depois de resolvido (aba Erros) =====
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['acao'] ?? '') === 'apagar_critico') {
+    $chave = (string) ($_POST['chave'] ?? '');
+    $criticos = logErrosLerCriticos();
+    if (!csrfOk()) {
+        avisar('danger', 'Requisição inválida. Tente novamente.');
+    } elseif (!isset($criticos[$chave])) {
+        avisar('danger', 'Esse erro já não está na lista.');
+    } else {
+        $primeiraLinha = preg_replace('/^\[[^\]]+\]\s*/', '', (string) strtok($criticos[$chave]['texto'], "\r\n"));
+        unset($criticos[$chave]);
+        if (logErrosSalvarCriticos($criticos)) {
+            registrarAuditoria('erro_critico_apagado', mb_substr('Apagou erro crítico resolvido: ' . $primeiraLinha, 0, 250));
+            avisar('success', 'Erro crítico apagado da lista.');
+        } else {
+            avisar('danger', 'Não foi possível gravar o arquivo de erros críticos.');
+        }
+    }
+    header('Location: monitoramento?aba=erros');
     exit;
 }
 
@@ -193,7 +216,7 @@ $mensagem = mensagemPendente();
 $abas = ['saude' => 'Saúde', 'auditoria' => 'Auditoria', 'seguranca' => 'Segurança', 'pagamentos' => 'Pagamentos', 'erros' => 'Erros', 'backups' => 'Backups', 'configuracoes' => 'Configurações'];
 $aba = isset($abas[$_GET['aba'] ?? '']) ? $_GET['aba'] : 'saude';
 $pastaBackups = PASTA_PRIVADA . '/backups';
-$arquivoErros = PASTA_PRIVADA . '/logs/erros_site.log';
+$arquivoErros = logErrosArquivo();
 
 $backups = glob($pastaBackups . '/backup_*.sql.gz') ?: [];
 rsort($backups);
@@ -392,12 +415,15 @@ if ($aba === 'erros') {
     if ($tamanhoLogErros > 0) {
         $inicio = max(0, $tamanhoLogErros - 128 * 1024);
         $trecho = (string) file_get_contents($arquivoErros, false, null, $inicio);
-        $linhas = preg_split('/\R(?=\[\d{2}-\w{3}-\d{4} )/', trim($trecho)); // uma entrada por data (stack traces juntos)
+        $linhas = logErrosDividir(trim($trecho)); // uma entrada por data (stack traces juntos)
         if ($inicio > 0) {
             array_shift($linhas); // a primeira pode estar cortada no meio
         }
         $linhasErro = array_slice(array_reverse($linhas), 0, 150);
     }
+    // Críticos guardados de forma permanente, o que aconteceu por último primeiro
+    $errosCriticos = logErrosLerCriticos();
+    uasort($errosCriticos, fn ($a, $b) => $b['ultima'] <=> $a['ultima']);
 }
 $paginaAtiva = $aba;
 $tituloPagina = $abas[$aba];
@@ -990,9 +1016,11 @@ require __DIR__ . '/includes/layout_inicio.php';
 
         <?php elseif ($aba === 'erros'): ?>
             <p class="contagem-acessos">
-                Erros registrados pelo PHP no site (mais recentes primeiro) · arquivo com <?= tamanho_legivel($tamanhoLogErros) ?>,
-                trocado automaticamente ao passar de 5 MB. Linhas em vermelho são erros graves; em azul, erros de JavaScript
-                no navegador dos usuários. A linha "↳" abaixo de cada erro mostra a página e quem estava logado.
+                Erros registrados pelo PHP no site (mais recentes primeiro) · arquivo com <?= tamanho_legivel($tamanhoLogErros) ?>.
+                Cada erro fica aqui por <?= LOG_ERROS_DIAS ?> dias e depois é apagado pela manutenção diária; os muito críticos
+                (erro fatal do PHP, exceção não tratada) são guardados antes na lista "Erros críticos guardados", abaixo.
+                Linhas em vermelho são erros graves; em azul, erros de JavaScript no navegador dos usuários.
+                A linha "↳" abaixo de cada erro mostra a página e quem estava logado.
             </p>
             <?php if ($linhasErro): ?>
                 <div class="log-erros">
@@ -1002,6 +1030,35 @@ require __DIR__ . '/includes/layout_inicio.php';
                 </div>
             <?php else: ?>
                 <p class="texto-vazio">Nenhum erro registrado.</p>
+            <?php endif; ?>
+
+            <h2 class="titulo-secao mt-4">Erros críticos guardados</h2>
+            <p class="contagem-acessos">
+                Erros muito críticos que já saíram do log acima ficam aqui para sempre, agrupados pela mensagem.
+                Depois de corrigir a causa, apague o erro da lista; se ele voltar a acontecer, reaparece.
+            </p>
+            <?php if ($errosCriticos): ?>
+                <div class="log-erros log-criticos">
+                    <?php foreach ($errosCriticos as $chave => $critico): ?>
+                        <div class="grave">
+                            <div class="cabecalho-critico">
+                                <span>
+                                    <?= (int) $critico['vezes'] ?> vez(es) · primeira em <?= date('d/m/Y H:i', (int) $critico['primeira']) ?>
+                                    · última em <?= date('d/m/Y H:i', (int) $critico['ultima']) ?>
+                                </span>
+                                <form method="POST" onsubmit="return confirm('Apagar este erro da lista? Faça isso só depois de corrigir a causa.');">
+                                    <input type="hidden" name="acao" value="apagar_critico">
+                                    <input type="hidden" name="chave" value="<?= e($chave) ?>">
+                                    <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf_monitoramento']) ?>">
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="fas fa-check me-1"></i> Resolvido</button>
+                                </form>
+                            </div>
+                            <?= e($critico['texto']) ?>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            <?php else: ?>
+                <p class="texto-vazio">Nenhum erro crítico guardado.</p>
             <?php endif; ?>
 
         <?php elseif ($aba === 'backups'): ?>

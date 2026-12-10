@@ -11,7 +11,8 @@
 //   - backup semanal do banco (.sql.gz) em PASTA_PRIVADA/backups, fora do public_html:
 //     4 mais recentes + 1 por mês dos últimos 6 meses, teto de 50 MB
 //     (--backup-agora força um backup mesmo que o último tenha menos de 7 dias);
-//   - log de erros do PHP (PASTA_PRIVADA/logs/erros_site.log): rotação acima de 5 MB
+//   - log de erros do PHP (PASTA_PRIVADA/logs/erros_site.log): entradas com mais de
+//     30 dias saem (as MUITO críticas vão antes para erros_criticos.json, permanente)
 //     e contagem dos erros graves desde a última execução;
 //   - tamanho do banco, uploads e backups, e alerta de disco (limite em configuracoes_site);
 //   - UM e-mail de alerta (configuracoes_site.alerta_email) se esta ou qualquer outra
@@ -19,12 +20,12 @@
 
 require_once __DIR__ . '/cron_utils.php';
 cronIniciar('cron_limpar_banco');
+require_once __DIR__ . '/../functions/log_erros_functions.php';
 
 const BACKUP_INTERVALO_DIAS  = 7;
 const BACKUP_MANTER_RECENTES = 4;
 const BACKUP_MANTER_MESES    = 6;
 const BACKUP_TETO_BYTES      = 50 * 1024 * 1024;
-const ERROS_LOG_MAX_BYTES    = 5 * 1024 * 1024;
 const DISCO_ALERTA_PERCENTUAL = 80;
 const CRON_ATRASO_HORAS      = 30;
 // Tarefas agendadas na Hostinger (o nome usado em cronIniciar), conferidas no e-mail de alerta
@@ -550,6 +551,24 @@ try {
     }
     cronLog("   ✅ $movidas sobra(s) para a quarentena (" . tamanhoLegivel($bytesMovidos) . '), apagadas de vez em ' . SOBRAS_QUARENTENA_DIAS . ' dias.');
 
+    // Miniaturas (pasta mini/ das fotos de anúncio) cuja foto original já não existe
+    $miniaturasApagadas = 0;
+    foreach (SOBRAS_PASTAS as $pastaRelativa) {
+        foreach (glob("$raizUploads/$pastaRelativa/mini/*.{webp,jpg}", GLOB_BRACE) ?: [] as $mini) {
+            $nome = pathinfo($mini, PATHINFO_FILENAME);
+            $temOriginal = false;
+            foreach (['jpg', 'jpeg', 'png', 'webp', 'gif', 'JPG', 'JPEG', 'PNG', 'WEBP', 'GIF'] as $extensao) {
+                $temOriginal = $temOriginal || is_file("$raizUploads/$pastaRelativa/$nome.$extensao");
+            }
+            if (!$temOriginal && @unlink($mini)) {
+                $miniaturasApagadas++;
+            }
+        }
+    }
+    if ($miniaturasApagadas) {
+        cronLog("   🗑️  $miniaturasApagadas miniatura(s) sem a foto original apagada(s).");
+    }
+
     // Esvazia as quarentenas antigas
     foreach (glob(PASTA_PRIVADA . '/quarentena_uploads/*', GLOB_ONLYDIR) ?: [] as $dia) {
         if (strtotime(basename($dia)) < time() - SOBRAS_QUARENTENA_DIAS * 86400) {
@@ -638,11 +657,11 @@ try {
 }
 
 // =============================================
-// LOG DE ERROS DO SITE: rotação e erros graves desde a última execução
+// LOG DE ERROS DO SITE: erros graves desde a última execução e limpeza (30 dias)
 // =============================================
 cronLog('----------------------------------------');
 cronLog('Log de erros do site');
-$arquivoErros = PASTA_PRIVADA . '/logs/erros_site.log';
+$arquivoErros = logErrosArquivo();
 try {
     $posicao = (int) obterConfig('cron_erros_posicao', '0');
     $errosGraves = $errosJs = 0;
@@ -652,14 +671,16 @@ try {
             $posicao = 0; // o arquivo foi trocado/rotacionado
         }
         $novos = (string) file_get_contents($arquivoErros, false, null, $posicao, 5 * 1024 * 1024);
-        $errosGraves = preg_match_all('/PHP Fatal error|Uncaught|SQLSTATE/', $novos);
+        $errosGraves = preg_match_all(LOG_ERROS_GRAVE, $novos);
         $errosJs = preg_match_all('/^\[[^\]]+\] JS: /m', $novos);
         $posicao = $tamanho;
-        if ($tamanho > ERROS_LOG_MAX_BYTES) {
-            rename($arquivoErros, PASTA_PRIVADA . '/logs/erros_site.anterior.log'); // guarda só a versão anterior
-            $posicao = 0;
-            cronLog('   🔄 Rotacionado (' . tamanhoLegivel($tamanho) . ').');
-        }
+    }
+    // Limpeza: o que tem mais de LOG_ERROS_DIAS dias sai; os MUITO críticos ficam guardados
+    $limpeza = logErrosLimpar();
+    if ($limpeza['removidas'] > 0) {
+        $posicao = $limpeza['tamanho']; // o arquivo foi regravado: a contagem segue do fim dele
+        cronLog("   🧹 {$limpeza['removidas']} entrada(s) com mais de " . LOG_ERROS_DIAS . ' dias apagada(s)'
+            . ($limpeza['criticas'] ? ", {$limpeza['criticas']} crítica(s) guardada(s) de forma permanente" : '') . '.');
     }
     salvarConfig('cron_erros_posicao', (string) $posicao);
     if ($errosGraves > 0) {
@@ -683,7 +704,8 @@ cronLog('Tamanhos');
 $raizSite = dirname(__DIR__, 2); // public_html
 try {
     $tamanhoBanco   = (int) $db->query("SELECT COALESCE(SUM(data_length + index_length), 0) FROM information_schema.tables WHERE table_schema = DATABASE()")->fetchColumn();
-    $tamanhoUploads = tamanhoPasta($raizSite . '/uploads') + tamanhoPasta($raizSite . '/src/uploads');
+    // Documentos de identidade ficam na pasta privada, mas são uploads dos usuários
+    $tamanhoUploads = tamanhoPasta($raizSite . '/uploads') + tamanhoPasta($raizSite . '/src/uploads') + tamanhoPasta(PASTA_DOCUMENTOS);
     $tamanhoBackups = tamanhoPasta($pastaBackups);
     $CRON_EXTRA += [
         'tamanho_banco'   => $tamanhoBanco,

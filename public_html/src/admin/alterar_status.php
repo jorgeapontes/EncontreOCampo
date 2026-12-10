@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../conexao.php';
+csrfExigirNoLink(); // ação por link: só com o ?csrf= da sessão (csrf_functions.php)
 require_once __DIR__ . '/includes/toast.php';
 
 if (!isset($_SESSION['usuario_tipo']) || $_SESSION['usuario_tipo'] !== 'admin') {

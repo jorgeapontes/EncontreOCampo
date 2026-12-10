@@ -2,6 +2,7 @@
 // src/vendedor/dashboard.php
 require_once __DIR__ . '/../permissions.php';
 require_once __DIR__ . '/../conexao.php';
+require_once __DIR__ . '/../functions/metricas_vendedor_functions.php';
 
 // 1. VERIFICAÇÃO DE ACESSO E SEGURANÇA
 if (!isset($_SESSION['usuario_tipo']) || $_SESSION['usuario_tipo'] !== 'vendedor') {
@@ -44,6 +45,11 @@ try {
     }
 } catch (PDOException $e) {
     error_log("Erro ao buscar dados do vendedor: " . $e->getMessage());
+}
+
+// Conta de vendedor sem perfil na tabela vendedores: o auth.php mostra o motivo e para aqui
+if (!$vendedor_id) {
+    require __DIR__ . '/auth.php';
 }
 
 // VERIFICAR PREFERÊNCIAS DE AVISOS DO USUÁRIO
@@ -128,6 +134,16 @@ if (!$is_pendente && $vendedor_id) {
         $total_procurando_transportador_nao_lidas = $res_proc['total_procurando_nao_lidas'] ?? 0;
     } catch (PDOException $e) {
         error_log("Erro ao contar mensagens de procurando transportador: " . $e->getMessage());
+    }
+}
+
+// MÉTRICAS ("Seu desempenho"): uma falha aqui não derruba o painel
+$metricas = null;
+if (!$is_pendente && $vendedor_id) {
+    try {
+        $metricas = metricasVendedor($db, (int) $vendedor_id, (int) $usuario_id);
+    } catch (Throwable $e) {
+        error_log('Painel do vendedor: métricas: ' . $e->getMessage());
     }
 }
 
@@ -262,6 +278,67 @@ try {
                 </a>
             <?php endif; ?>
         </section>
+
+        <?php if ($metricas): $m = $metricas; ?>
+            <section class="metricas" aria-labelledby="titulo-metricas">
+                <div class="metricas-cabecalho">
+                    <h2 id="titulo-metricas"><i class="fas fa-chart-line"></i> Seu desempenho</h2>
+                    <span class="metricas-periodo">Últimos <?= METRICAS_DIAS ?> dias</span>
+                </div>
+                <div class="metricas-grade">
+                    <div class="metrica">
+                        <span class="metrica-rotulo">Propostas recebidas</span>
+                        <strong class="metrica-valor"><?= $m['periodo']['recebidas'] ?></strong>
+                        <?= metricasComparacao($m['periodo']['recebidas'], $m['anterior']['recebidas']) ?>
+                    </div>
+                    <div class="metrica">
+                        <span class="metrica-rotulo">Vendas fechadas</span>
+                        <strong class="metrica-valor"><?= $m['periodo']['vendas'] ?></strong>
+                        <?= metricasComparacao($m['periodo']['vendas'], $m['anterior']['vendas']) ?>
+                    </div>
+                    <div class="metrica">
+                        <span class="metrica-rotulo">Faturamento</span>
+                        <strong class="metrica-valor">R$ <?= number_format($m['periodo']['faturamento'], 2, ',', '.') ?></strong>
+                        <?= metricasComparacao($m['periodo']['faturamento'], $m['anterior']['faturamento'], true) ?>
+                    </div>
+                </div>
+                <div class="metricas-grade metricas-geral">
+                    <div class="metrica">
+                        <span class="metrica-rotulo">Taxa de fechamento</span>
+                        <strong class="metrica-valor"><?= $m['taxa_fechamento'] === null ? '—' : $m['taxa_fechamento'] . '%' ?></strong>
+                        <span class="metrica-detalhe"><?= $m['concluidas'] ? "das {$m['concluidas']} propostas já encerradas" : 'nenhuma proposta encerrada ainda' ?></span>
+                    </div>
+                    <div class="metrica">
+                        <span class="metrica-rotulo">Sua nota</span>
+                        <strong class="metrica-valor"><?php if ($m['nota'] !== null): ?><i class="fas fa-star metrica-estrela" aria-hidden="true"></i> <?= number_format($m['nota'], 1, ',', '') ?><?php else: ?>—<?php endif; ?></strong>
+                        <span class="metrica-detalhe"><?= $m['avaliacoes'] ? $m['avaliacoes'] . ($m['avaliacoes'] === 1 ? ' avaliação' : ' avaliações') : 'ainda sem avaliações' ?></span>
+                    </div>
+                    <div class="metrica">
+                        <span class="metrica-rotulo">Favoritaram seus anúncios</span>
+                        <strong class="metrica-valor"><?= $m['favoritado'] ?></strong>
+                        <span class="metrica-detalhe"><?= $m['favoritado'] === 1 ? 'pessoa' : 'pessoas' ?> · <?= $m['anuncios_ativos'] ?> <?= $m['anuncios_ativos'] === 1 ? 'anúncio ativo' : 'anúncios ativos' ?></span>
+                    </div>
+                    <div class="metrica">
+                        <span class="metrica-rotulo">Desde o início</span>
+                        <strong class="metrica-valor">R$ <?= number_format($m['total_faturamento'], 2, ',', '.') ?></strong>
+                        <span class="metrica-detalhe"><?= $m['total_vendas'] ?> <?= $m['total_vendas'] === 1 ? 'venda' : 'vendas' ?></span>
+                    </div>
+                </div>
+                <?php if ($m['mais_procurados']): ?>
+                    <div class="metricas-top">
+                        <h3>Anúncios com mais propostas</h3>
+                        <ol>
+                            <?php foreach ($m['mais_procurados'] as $item): ?>
+                                <li>
+                                    <a href="../visualizar_anuncio?anuncio_id=<?= (int) $item['id'] ?>"><?= htmlspecialchars((string) $item['nome']) ?></a>
+                                    <span><?= (int) $item['propostas'] ?> <?= (int) $item['propostas'] === 1 ? 'proposta' : 'propostas' ?> · <?= (int) $item['vendas'] ?> <?= (int) $item['vendas'] === 1 ? 'venda' : 'vendas' ?></span>
+                                </li>
+                            <?php endforeach; ?>
+                        </ol>
+                    </div>
+                <?php endif; ?>
+            </section>
+        <?php endif; ?>
 
         <?php if (!$is_pendente && $vendedor_id): ?>
             <section class="section-anuncios">

@@ -642,7 +642,7 @@ document.addEventListener("DOMContentLoaded", function() {
     confirmYes.addEventListener('click', function() {
         if (currentId && currentAction) {
             // Redireciona para processar a ação
-            window.location.href = `processar_admin_acao?id=${currentId}&acao=${currentAction}`;
+            window.location.href = `processar_admin_acao?id=${currentId}&acao=${currentAction}&<?= csrfParametro() ?>`;
         }
         confirmModal.style.display = "none";
     });

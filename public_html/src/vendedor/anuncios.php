@@ -32,7 +32,8 @@ if ($dados_vendedor) {
     $limite_permitido = $dados_vendedor['limite_total_anuncios'] ?? 1;
     $nome_plano_atual = $dados_vendedor['nome_plano'] ?? 'Plano Básico';
 } else {
-    // Se não achar vendedor, redireciona
+    // Sem perfil de vendedor: o auth.php mostra o motivo e para aqui
+    require __DIR__ . '/auth.php';
     header('Location: ../index');
     exit();
 }

@@ -1,6 +1,7 @@
 <?php
 // Incluir a conexão
 require_once __DIR__ . '/../conexao.php'; 
+csrfExigirNoLink(); // ação por link: só com o ?csrf= da sessão (csrf_functions.php)
 require_once __DIR__ . '/includes/toast.php';
 require_once __DIR__ . '/../functions/auditoria_functions.php';
 // Redireciona se não for um admin logado
@@ -39,6 +40,45 @@ if ($solicitacao_id === null || $solicitacao_id === false || !in_array($acao, ['
 }
 
 $novo_status = ($acao === 'aprovar') ? 'aprovado' : 'rejeitado';
+
+/**
+ * Único e-mail automático sobre o cadastro: avisa a pessoa que a solicitação foi
+ * aprovada ou recusada. Sai depois de a página do admin ser liberada (o SMTP pode
+ * demorar alguns segundos) e uma falha no envio só vai para o log.
+ */
+function avisarResultadoCadastroPorEmail(string $email, string $nome, string $tipo, bool $aprovado): void
+{
+    if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        return;
+    }
+    session_write_close(); // o aviso (toast) do admin já fica gravado
+    if (function_exists('litespeed_finish_request')) {
+        litespeed_finish_request();
+    } elseif (function_exists('fastcgi_finish_request')) {
+        fastcgi_finish_request();
+    }
+    try {
+        require_once __DIR__ . '/../../includes/send_notification.php';
+        $papel = ['comprador' => 'comprador', 'vendedor' => 'vendedor', 'transportador' => 'transportador'][$tipo] ?? 'usuário';
+        if ($aprovado) {
+            $assunto = 'Seu cadastro foi aprovado';
+            $texto = 'Boa notícia: seu cadastro como <strong>' . $papel . '</strong> no Encontre o Campo foi aprovado. '
+                . 'Você já pode entrar com o e-mail e a senha que cadastrou.<br><br>'
+                . '<a href="https://encontreocampo.com.br/login" style="display:inline-block;padding:12px 30px;background:#4CAF50;color:#fff;text-decoration:none;border-radius:5px">Entrar no Encontre o Campo</a>';
+        } else {
+            $assunto = 'Seu cadastro não foi aprovado';
+            $texto = 'Analisamos sua solicitação de cadastro como <strong>' . $papel . '</strong> no Encontre o Campo e, desta vez, ela não foi aprovada. '
+                . 'Os documentos enviados serão apagados dos nossos registros em até 30 dias.<br><br>'
+                . 'Se acha que houve algum engano, fale com a gente em '
+                . '<a href="mailto:suporte@encontreocampo.com.br">suporte@encontreocampo.com.br</a>.';
+        }
+        if (!enviarEmailNotificacao($email, $nome, $assunto, $texto)) {
+            error_log("Cadastro {$tipo}: e-mail de " . ($aprovado ? 'aprovação' : 'recusa') . ' não foi enviado');
+        }
+    } catch (Throwable $e) {
+        error_log('Cadastro: falha ao enviar o e-mail de resultado: ' . $e->getMessage());
+    }
+}
 
 // 2. FUNÇÃO DE LIMPEZA E MAPEAMENTO (Corrigida)
 function map_data_to_columns($data, $tipo_usuario) {
@@ -139,10 +179,10 @@ try {
 
     // Código para REJEITAR
     if ($acao === 'rejeitar') {
-        $stmt_nome = $conn->prepare("SELECT nome, tipo_solicitacao FROM solicitacoes_cadastro WHERE id = :id");
+        $stmt_nome = $conn->prepare("SELECT nome, email, tipo_solicitacao FROM solicitacoes_cadastro WHERE id = :id");
         $stmt_nome->bindParam(':id', $solicitacao_id, PDO::PARAM_INT);
         $stmt_nome->execute();
-        $rejeitada = $stmt_nome->fetch(PDO::FETCH_ASSOC) ?: ['nome' => 'O usuário', 'tipo_solicitacao' => ''];
+        $rejeitada = $stmt_nome->fetch(PDO::FETCH_ASSOC) ?: ['nome' => 'O usuário', 'email' => '', 'tipo_solicitacao' => ''];
 
         $sql_update = "UPDATE solicitacoes_cadastro SET status = :status, data_analise = NOW() WHERE id = :id AND status = 'pendente'";
         $stmt_update = $conn->prepare($sql_update);
@@ -161,9 +201,10 @@ try {
             'rejeitado',
             'Cadastro rejeitado',
             "O cadastro de {$rejeitada['nome']}" . ($rejeitada['tipo_solicitacao'] ? " ({$rejeitada['tipo_solicitacao']})" : '')
-                . ' foi rejeitado. Os documentos serão apagados em 30 dias.'
+                . ' foi rejeitado. Os documentos serão apagados em 30 dias. A pessoa recebe um e-mail avisando.'
         );
         header('Location: dashboard');
+        avisarResultadoCadastroPorEmail((string) $rejeitada['email'], (string) $rejeitada['nome'], (string) $rejeitada['tipo_solicitacao'], false);
         exit;
     }
 
@@ -467,9 +508,10 @@ try {
     adminToast(
         'aprovado',
         'Cadastro aprovado',
-        "{$solicitacao['nome']} já pode acessar a plataforma como {$tipo_usuario}."
+        "{$solicitacao['nome']} já pode acessar a plataforma como {$tipo_usuario}. Um e-mail avisando foi enviado."
     );
     header('Location: dashboard');
+    avisarResultadoCadastroPorEmail((string) $solicitacao['email'], (string) $solicitacao['nome'], (string) $tipo_usuario, true);
 
 } catch (Exception $e) {
     // 4. EM CASO DE ERRO, REVERTER TUDO

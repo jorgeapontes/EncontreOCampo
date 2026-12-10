@@ -359,3 +359,31 @@ function alertasAvisarNovoAnuncio(PDO $db, int $produtoId): int
         return 0;
     }
 }
+
+// ---------------------------------------------------------------------------
+// Nota do vendedor nos cartões de anúncio
+// ---------------------------------------------------------------------------
+
+/**
+ * Colunas "nota_vendedor" (média, 1 casa) e "avaliacoes_vendedor" (quantidade) para
+ * um SELECT; $usuarioVendedor é a coluna com o usuarios.id do vendedor (as avaliações
+ * de vendedor guardam o usuario_id em avaliacoes.vendedor_id).
+ */
+function buscaColunasNotaVendedor(string $usuarioVendedor): string
+{
+    return "(SELECT ROUND(AVG(av.nota), 1) FROM avaliacoes av WHERE av.tipo = 'vendedor' AND av.vendedor_id = $usuarioVendedor) AS nota_vendedor,
+            (SELECT COUNT(*) FROM avaliacoes av WHERE av.tipo = 'vendedor' AND av.vendedor_id = $usuarioVendedor) AS avaliacoes_vendedor";
+}
+
+/** "★ 4,7 (12)" para o cartão; vazio se o vendedor ainda não tem avaliação. */
+function notaVendedorHtml($media, $total): string
+{
+    $total = (int) $total;
+    if ($total < 1 || $media === null) {
+        return '';
+    }
+    $nota = number_format((float) $media, 1, ',', '');
+    $rotulo = "Nota do vendedor: $nota de 5 ($total " . ($total === 1 ? 'avaliação' : 'avaliações') . ')';
+    return '<span class="nota-vendedor" title="' . $rotulo . '" aria-label="' . $rotulo . '">'
+         . '<i class="fas fa-star" aria-hidden="true"></i> ' . $nota . ' <small>(' . $total . ')</small></span>';
+}

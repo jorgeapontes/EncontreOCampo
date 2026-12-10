@@ -1,6 +1,7 @@
 <?php
 // src/comprador/favoritos.php
 require_once __DIR__ . '/../conexao.php';
+require_once __DIR__ . '/../functions/busca_functions.php'; // nota do vendedor no cartão
 
 // Verificação mais robusta de sessão
 if (!isset($_SESSION['usuario_id']) || !isset($_SESSION['usuario_tipo'])) {
@@ -34,7 +35,8 @@ try {
                 f.data_criacao as data_favorito,
                 v.nome_comercial as nome_vendedor,
                 v.id as vendedor_id,
-                v.usuario_id as vendedor_usuario_id
+                v.usuario_id as vendedor_usuario_id,
+                " . buscaColunasNotaVendedor('v.usuario_id') . "
             FROM favoritos f
             JOIN produtos p ON f.produto_id = p.id 
             JOIN vendedores v ON p.vendedor_id = v.id
@@ -150,7 +152,7 @@ try {
 
                     <div class="anuncio-card favorito-card">
                         <div class="card-image">
-                            <span class="categoria-badge"><?php echo htmlspecialchars($produto['categoria']); ?></span>
+                            <span class="categoria-badge"><?php echo htmlspecialchars((string) $produto['categoria']); ?></span>
                             <?php if ($tem_desconto): ?>
                                 <div class="badge-desconto">-<?php echo $percentual_off; ?>%</div>
                             <?php endif; ?>
@@ -172,6 +174,7 @@ try {
                                     por <a href="../perfil_vendedor?vendedor_id=<?php echo (int)$produto['vendedor_usuario_id']; ?>">
                                         <?php echo htmlspecialchars($produto['nome_vendedor']); ?>
                                     </a>
+                                    <?= notaVendedorHtml($produto['nota_vendedor'] ?? null, $produto['avaliacoes_vendedor'] ?? 0) ?>
                                 </span>
                             </div>
                             
@@ -219,7 +222,7 @@ try {
                                     <a href="../visualizar_anuncio?anuncio_id=<?php echo $produto['id']; ?>" class="btn btn-primary">
                                         <i class="fas fa-eye"></i> Ver Detalhes
                                     </a>
-                                    <a href="remover_favorito?favorito_id=<?php echo $produto['favorito_id']; ?>"
+                                    <a href="remover_favorito?favorito_id=<?php echo $produto['favorito_id']; ?>&<?= csrfParametro() ?>"
                                        class="btn btn-remover-favorito"
                                        onclick="return confirm('Tem certeza que deseja remover este item dos favoritos?');">
                                         <i class="fas fa-xmark"></i>

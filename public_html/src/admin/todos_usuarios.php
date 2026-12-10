@@ -198,13 +198,13 @@ $usuarios = $stmt->fetchAll(PDO::FETCH_ASSOC);
                         <td class="actions-status">
                             <?php if ($usuario['tipo'] !== 'admin'): ?>
                                 <?php if ($usuario['status'] === 'ativo'): ?>
-                                    <a href="alterar_status?id=<?= $usuario['id']; ?>&status=inativo"
+                                    <a href="alterar_status?id=<?= $usuario['id']; ?>&status=inativo&<?= csrfParametro() ?>"
                                     class="btn btn-warning btn-sm btn-status-action"
                                     onclick="return confirm('Tem certeza que deseja desativar este usuário?')">
                                         Desativar
                                     </a>
                                 <?php else: ?>
-                                    <a href="alterar_status?id=<?= $usuario['id']; ?>&status=ativo"
+                                    <a href="alterar_status?id=<?= $usuario['id']; ?>&status=ativo&<?= csrfParametro() ?>"
                                     class="btn btn-success btn-sm btn-status-action"
                                     onclick="return confirm('Tem certeza que deseja ativar este usuário?')">
                                         Ativar

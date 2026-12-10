@@ -80,5 +80,9 @@ header('Content-Length: ' . filesize($caminho_absoluto));
 header('Cache-Control: private, no-store');
 header('X-Content-Type-Options: nosniff');
 
+// Arquivo vai direto (sem passar pelos buffers de página, que o guardariam na memória)
+while (ob_get_level() > 0) {
+    ob_end_clean();
+}
 readfile($caminho_absoluto);
 exit();

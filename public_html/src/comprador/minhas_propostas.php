@@ -159,13 +159,13 @@ function temContrapropostaVendedor($proposta) {
 <script>
 function confirmarExclusao(negociacaoId) {
     if (confirm('Tem certeza que deseja excluir esta proposta?\n\nEsta ação não pode ser desfeita.')) {
-        window.location.href = 'excluir_proposta?id=' + negociacaoId;
+        window.location.href = 'excluir_proposta?id=' + negociacaoId + '&<?= csrfParametro() ?>';
     }
 }
 
 function responderContraproposta(negociacaoId, acao) {
     if (confirm('Tem certeza que deseja ' + acao + ' esta contraproposta?')) {
-        window.location.href = 'processar_resposta?id=' + negociacaoId + '&action=' + acao;
+        window.location.href = 'processar_resposta?id=' + negociacaoId + '&action=' + acao + '&<?= csrfParametro() ?>';
     }
 }
 </script>

@@ -1,6 +1,7 @@
 <?php
 // src/comprador/remover_favorito.php
 require_once __DIR__ . '/../conexao.php';
+csrfExigirNoLink(); // ação por link: só com o ?csrf= da sessão (csrf_functions.php)
 
 // Verificar se o usuário está logado como comprador
 if (!isset($_SESSION['usuario_id']) ) {

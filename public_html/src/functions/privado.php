@@ -39,6 +39,9 @@ if (!defined('PASTA_PRIVADA')) {
 
     // App instalável (manifest + service worker) em toda página HTML
     require_once __DIR__ . '/pwa_functions.php';
+
+    // Proteção CSRF do site todo (token por sessão, checado em todo POST)
+    require_once __DIR__ . '/csrf_functions.php';
 }
 
 if (!function_exists('documentoCaminhoFisico')) {

@@ -70,6 +70,10 @@ function verificarSessaoEncerrada(): void
     if (function_exists('flashUrlIniciar')) {
         flashUrlIniciar();
     }
+    // ... e a proteção CSRF (recusa POST sem o token da sessão; põe o token nas páginas)
+    if (function_exists('csrfIniciar')) {
+        csrfIniciar();
+    }
     if (PHP_SAPI === 'cli' || empty($_SESSION['usuario_id']) || !is_file(SEG_ARQUIVO_SESSOES)) {
         return;
     }

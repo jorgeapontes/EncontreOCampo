@@ -1,13 +1,10 @@
 <?php
 // Carregar variáveis de ambiente
-require_once '../vendor/autoload.php'; // Carregar autoload do Composer
+require_once __DIR__ . '/../vendor/autoload.php'; // Carregar autoload do Composer
 $dotenv = Dotenv\Dotenv::createImmutable(__DIR__ . '/../');
 $dotenv->load();
 
-// Carregar PHPMailer manualmente
-require_once __DIR__ . '/PHPMailer-master/src/PHPMailer.php';
-require_once __DIR__ . '/PHPMailer-master/src/SMTP.php';
-require_once __DIR__ . '/PHPMailer-master/src/Exception.php';
+// PHPMailer vem do Composer (vendor/autoload.php, phpmailer/phpmailer ^7)
 
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\SMTP;

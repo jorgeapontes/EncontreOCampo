@@ -30,6 +30,14 @@ function flashPegar(): array
 function flashMostrar(): string
 {
     $mensagens = flashPegar();
+    // Mensagens que vieram de um redirecionamento com ?erro=/?sucesso= (ex.: recusa do
+    // CSRF). Só chegam aqui as que a ponte abaixo devolveu da sessão: as escritas
+    // direto na URL ela já tirou de $_GET.
+    foreach (['erro' => 'erro', 'error' => 'erro', 'sucesso' => 'sucesso', 'success' => 'sucesso', 'msg' => 'info', 'mensagem' => 'info'] as $parametro => $tipo) {
+        if (isset($_GET[$parametro]) && is_string($_GET[$parametro]) && $_GET[$parametro] !== '') {
+            $mensagens[] = [$tipo, $_GET[$parametro]];
+        }
+    }
     if (!$mensagens) {
         return '';
     }

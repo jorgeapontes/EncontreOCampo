@@ -22,7 +22,7 @@ const MONITOR_ERROS_ARQUIVO = PASTA_PRIVADA . '/logs/erros_site.log';
 function monitorErrosUrl(string $url): string
 {
     $url = mb_substr($url, 0, 300);
-    return preg_replace('/([?&](?:token|senha|password|pass|key|code|secret|session_id)[^=&]*=)[^&#]*/i', '$1***', $url);
+    return preg_replace('/([?&](?:token|csrf|senha|password|pass|key|code|secret|session_id)[^=&]*=)[^&#]*/i', '$1***', $url);
 }
 
 /** Onde o erro aconteceu: página (ou script do cron) e quem estava logado. */

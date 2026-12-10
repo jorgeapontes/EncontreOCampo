@@ -156,7 +156,9 @@ function montarSite(string $publicHtml, string $base): string
     // Só na cópia: uma página que redireciona com ?erro= e outra que mostra o $_GET
     file_put_contents("$site/src/teste_redirecionar.php", "<?php require 'conexao.php'; header('Location: teste_receber.php?id=7&erro=' . urlencode('Falhou X')); exit;");
     file_put_contents("$site/src/teste_receber.php", "<?php require 'conexao.php'; header('Content-Type: application/json'); echo json_encode(\$_GET);");
-    file_put_contents("$site/.env", "APP_ENV=testing\nSTRIPE_SECRET_KEY=sk_test_automatico\nSTRIPE_PUBLISHABLE_KEY=pk_test_automatico\nSTRIPE_WEBHOOK_SECRET=" . SEGREDO_WEBHOOK . "\n");
+    file_put_contents("$site/.env", "APP_ENV=testing\nSTRIPE_SECRET_KEY=sk_test_automatico\nSTRIPE_PUBLISHABLE_KEY=pk_test_automatico\nSTRIPE_WEBHOOK_SECRET=" . SEGREDO_WEBHOOK . "\n"
+        // SMTP numa porta fechada: o envio falha na hora e fica no log (prova que foi tentado)
+        . "SMTP_HOST=127.0.0.1\nSMTP_PORT=1\nSMTP_USERNAME=site@teste.local\nSMTP_PASSWORD=x\nSMTP_ENCRYPTION=tls\n");
     foreach (['uploads', 'src/uploads'] as $pasta) {
         @mkdir("$site/$pasta", 0777, true);
     }
@@ -168,16 +170,11 @@ function montarSite(string $publicHtml, string $base): string
     if (!is_file("$site/vendor/autoload.php") || @file_get_contents("$site/vendor/.lock_testes") !== $hashLock) {
         echo "Instalando dependências do Composer (só na primeira vez)...\n";
         $pasta = ' --working-dir=' . escapeshellarg($site);
+        // Sem "update" de reserva: se o composer.lock não instala aqui, também não
+        // instalaria em produção, e o teste precisa falhar
         exec('composer install --no-dev --no-interaction --quiet' . $pasta . ' 2>&1', $saida, $codigo);
         if ($codigo !== 0) {
-            // composer.lock fora de sincronia com o composer.json, ou pacote barrado por
-            // aviso de segurança (PHPMailer 6.x): só NESTA cópia, resolve de novo sem a trava.
-            // Os testes não usam o PHPMailer; o composer.lock do repositório não muda.
-            exec('composer config audit.block-insecure false' . $pasta . ' 2>&1');
-            exec('composer update --no-dev --no-interaction --quiet' . $pasta . ' 2>&1', $saida, $codigo);
-        }
-        if ($codigo !== 0) {
-            throw new RuntimeException("composer falhou (o Composer está instalado e há internet?):\n" . implode("\n", array_slice($saida, -10)));
+            throw new RuntimeException("composer install falhou (composer.lock fora de sincronia, pacote barrado por aviso de segurança ou sem internet):\n" . implode("\n", array_slice($saida, -10)));
         }
         file_put_contents("$site/vendor/.lock_testes", $hashLock);
     }
@@ -647,6 +644,151 @@ try {
         confere(requisicao($porta, 'GET', 'src/teste_receber.php?id=7', '', $html, $sessao)['json'], ['id' => '7', 'erro' => 'Falhou X'], 'primeira visita');
         confere(requisicao($porta, 'GET', 'src/teste_receber.php?id=7', '', $html, $sessao)['json'], ['id' => '7'], 'ao recarregar');
         confere(requisicao($porta, 'GET', 'src/teste_receber.php?erro=Forjado&sucesso=x', '', $html, $sessao)['json'], [], 'mensagem escrita na URL');
+    });
+    // =======================================================================
+    secao('Proteção CSRF do site todo');
+    // =======================================================================
+    teste('páginas HTML recebem o token nos formulários POST e no fetch', function () use ($db, $porta, $sessaoDe, $csrf) {
+        $usuario = criarUsuario($db, 'comprador', 'Csrf Pagina');
+        $db->prepare("INSERT INTO alertas_busca (usuario_id, filtros, descricao) VALUES (?, '{\"estado\":\"SP\"}', 'SP')")->execute([$usuario]); // a página só tem formulário (apagar) com alerta
+        $sessao = $sessaoDe($usuario, 'comprador');
+        $corpo = requisicao($porta, 'GET', 'src/alertas.php', '', ['Accept: text/html'], $sessao)['corpo'];
+        confere(substr_count($corpo, '<input type="hidden" name="csrf_token" value="' . $csrf . '">') >= 1, true, 'campo oculto no formulário');
+        confere(strpos($corpo, 'X-CSRF-Token') !== false, true, 'script do fetch/XHR');
+    });
+    teste('formulário sem token: volta para a página com aviso e nada é salvo', function () use ($db, $porta, $sessaoDe, $csrf) {
+        $usuario = criarUsuario($db, 'comprador', 'Csrf Form');
+        $sessao = $sessaoDe($usuario, 'comprador');
+        $form = ['Content-Type: application/x-www-form-urlencoded', 'Accept: text/html', 'Sec-Fetch-Mode: navigate',
+                 "Referer: http://127.0.0.1:$porta/src/alertas.php"];
+        $dados = http_build_query(['acao' => 'salvar', 'estado' => 'SP']);
+        $r = requisicao($porta, 'POST', 'src/alertas.php', $dados, $form, $sessao, false);
+        confere($r['status'], 303, 'status');
+        confere($r['location'], "http://127.0.0.1:$porta/src/alertas.php", 'volta para a página (aviso sai da URL)');
+        confere((int) valor($db, 'SELECT COUNT(*) FROM alertas_busca WHERE usuario_id = ?', [$usuario]), 0, 'alertas salvos');
+        $pagina = requisicao($porta, 'GET', 'src/alertas.php', '', ['Accept: text/html'], $sessao)['corpo'];
+        confere(strpos($pagina, 'Sua sessão foi atualizada') !== false, true, 'aviso aparece na página');
+        $errado = requisicao($porta, 'POST', 'src/alertas.php', $dados . '&csrf_token=errado', $form, $sessao, false);
+        confere($errado['status'], 303, 'token errado');
+    });
+    teste('AJAX sem token: 403 em JSON; com o cabeçalho passa', function () use ($db, $porta, $sessaoDe, $csrf) {
+        $sessao = $sessaoDe(criarUsuario($db, 'comprador', 'Csrf Ajax'), 'comprador');
+        $r = requisicao($porta, 'POST', 'src/chat/responder_proposta.php', '{}', ['Accept: application/json'], $sessao);
+        confere([$r['status'], $r['json']['success'] ?? null], [403, false], 'sem token');
+        $ok = requisicao($porta, 'POST', 'src/chat/responder_proposta.php', '{}', ["X-CSRF-Token: $csrf"], $sessao);
+        confere($ok['status'] !== 403, true, 'com token não é barrado pelo CSRF');
+    });
+    teste('ação por link (remover favorito): sem ?csrf= não remove, com ?csrf= remove', function () use ($db, $porta, $sessaoDe, $csrf) {
+        $c = criarCenario($db, 10, 1);
+        $db->prepare('INSERT INTO favoritos (usuario_id, produto_id) VALUES (?, ?)')->execute([$c['compradorUsuario'], $c['produtoId']]);
+        $favorito = (int) $db->lastInsertId();
+        $sessao = $sessaoDe($c['compradorUsuario'], 'comprador');
+        $html = ['Accept: text/html', 'Sec-Fetch-Mode: navigate'];
+        requisicao($porta, 'GET', "src/comprador/remover_favorito.php?favorito_id=$favorito", '', $html, $sessao, false);
+        confere((int) valor($db, 'SELECT COUNT(*) FROM favoritos WHERE id = ?', [$favorito]), 1, 'sem token');
+        requisicao($porta, 'GET', "src/comprador/remover_favorito.php?favorito_id=$favorito&csrf=$csrf", '', $html, $sessao, false);
+        confere((int) valor($db, 'SELECT COUNT(*) FROM favoritos WHERE id = ?', [$favorito]), 0, 'com token');
+        $pagina = requisicao($porta, 'GET', "src/visualizar_anuncio.php?anuncio_id={$c['produtoId']}", '', ['Accept: text/html'], $sessao)['corpo'];
+        confere(strpos($pagina, "adicionar_favorito?produto_id={$c['produtoId']}") !== false && strpos($pagina, "csrf=$csrf") !== false, true, 'link de favoritar leva o token');
+    });
+    // =======================================================================
+    secao('Solicitação de cadastro: e-mail ao aprovar ou recusar');
+    // =======================================================================
+    $solicitacao = function (string $tipo) use ($db): array {
+        $email = uniqid('pedido') . '@teste.local';
+        $dados = json_encode(['senha_hash' => password_hash('x', PASSWORD_DEFAULT), 'cpfCnpj' => '00000000000', 'nome' => 'Pedido Teste', 'email' => $email]);
+        $db->prepare("INSERT INTO solicitacoes_cadastro (nome, email, tipo_solicitacao, dados_json) VALUES ('Pedido Teste', ?, ?, ?)")->execute([$email, $tipo, $dados]);
+        return [(int) $db->lastInsertId(), $email];
+    };
+    $analisar = function (int $id, string $acao, bool $comCsrf = true) use ($db, $porta, $sessaoDe, $csrf): array {
+        $sessao = $sessaoDe(criarUsuario($db, 'admin', 'Admin Teste'), 'admin');
+        return requisicao($porta, 'GET', "src/admin/processar_admin_acao.php?id=$id&acao=$acao" . ($comCsrf ? "&csrf=$csrf" : ''),
+            '', ['Accept: text/html', 'Sec-Fetch-Mode: navigate'], $sessao, false);
+    };
+    $tamanhoLog = function () use ($base): int {
+        clearstatcache();
+        $log = $base . '/privado/logs/erros_site.log';
+        return is_file($log) ? filesize($log) : 0;
+    };
+    $logDesde = function (int $tamanho) use ($base): string {
+        clearstatcache();
+        $log = $base . '/privado/logs/erros_site.log';
+        return is_file($log) ? (string) file_get_contents($log, false, null, $tamanho) : '';
+    };
+    teste('sem ?csrf= o link do admin não aprova nem recusa', function () use ($db, $solicitacao, $analisar) {
+        [$id] = $solicitacao('comprador');
+        $analisar($id, 'rejeitar', false);
+        confere(valor($db, 'SELECT status FROM solicitacoes_cadastro WHERE id = ?', [$id]), 'pendente', 'status');
+    });
+    teste('recusar: status "rejeitado" e e-mail de recusa enviado para a pessoa', function () use ($db, $solicitacao, $analisar, $logDesde, $tamanhoLog) {
+        [$id, $email] = $solicitacao('comprador');
+        $antes = $tamanhoLog();
+        $r = $analisar($id, 'rejeitar');
+        confere([$r['status'], $r['location']], [302, 'dashboard'], 'volta ao painel');
+        confere(valor($db, 'SELECT status FROM solicitacoes_cadastro WHERE id = ?', [$id]), 'rejeitado', 'status');
+        $log = $logDesde($antes);
+        confere(strpos($log, "Erro ao enviar email para $email") !== false && strpos($log, 'e-mail de recusa') !== false, true, 'tentativa de envio da recusa');
+    });
+    teste('aprovar: usuário criado e e-mail de aprovação enviado', function () use ($db, $solicitacao, $analisar, $logDesde, $tamanhoLog) {
+        [$id, $email] = $solicitacao('comprador');
+        $antes = $tamanhoLog();
+        $analisar($id, 'aprovar');
+        confere(valor($db, 'SELECT status FROM solicitacoes_cadastro WHERE id = ?', [$id]), 'aprovado', 'status');
+        confere((int) valor($db, 'SELECT COUNT(*) FROM usuarios WHERE email = ?', [$email]), 1, 'usuário criado');
+        $log = $logDesde($antes);
+        confere(strpos($log, "Erro ao enviar email para $email") !== false && strpos($log, 'e-mail de aprovação') !== false, true, 'tentativa de envio da aprovação');
+    });
+    // =======================================================================
+    secao('Nota do vendedor no cartão e métricas do painel');
+    // =======================================================================
+    require_once $site . '/src/functions/metricas_vendedor_functions.php';
+    $c = criarCenario($db, 100, 1, 'aceita'); // 1 venda recente
+    $db->prepare("UPDATE propostas SET valor_total = 150.00 WHERE ID = ?")->execute([$c['propostaId']]);
+    $antiga = criarProposta($db, $c['compradorUsuario'], $c['vendedorUsuario'], $c['produtoId'], 1, 'aceita');
+    $db->prepare("UPDATE propostas SET valor_total = 40.00, data_inicio = NOW() - INTERVAL 40 DAY, data_atualizacao = NOW() - INTERVAL 40 DAY WHERE ID = ?")->execute([$antiga]);
+    criarProposta($db, $c['compradorUsuario'], $c['vendedorUsuario'], $c['produtoId'], 1, 'recusada');
+    criarProposta($db, $c['compradorUsuario'], $c['vendedorUsuario'], $c['produtoId'], 1, 'negociacao');
+    foreach ([4, 5] as $nota) {
+        $db->prepare("INSERT INTO avaliacoes (avaliador_usuario_id, vendedor_id, nota, tipo) VALUES (?, ?, ?, 'vendedor')")->execute([$c['compradorUsuario'], $c['vendedorUsuario'], $nota]);
+    }
+    $db->prepare('INSERT INTO favoritos (usuario_id, produto_id) VALUES (?, ?)')->execute([$c['compradorUsuario'], $c['produtoId']]);
+    teste('métricas: recebidas, vendas e faturamento dos 30 dias, taxa, nota e favoritos', function () use ($db, $c) {
+        $m = metricasVendedor($db, $c['vendedorId'], $c['vendedorUsuario']);
+        confere($m['periodo'], ['recebidas' => 3, 'vendas' => 1, 'faturamento' => 150.0], '30 dias');
+        confere($m['anterior'], ['recebidas' => 1, 'vendas' => 1, 'faturamento' => 40.0], '30 dias anteriores');
+        confere([$m['taxa_fechamento'], $m['concluidas']], [67, 3], 'taxa de fechamento (2 vendas de 3 encerradas)');
+        confere([$m['nota'], $m['avaliacoes']], [4.5, 2], 'nota');
+        confere([$m['favoritado'], $m['anuncios_ativos'], $m['total_vendas'], $m['total_faturamento']], [1, 1, 2, 190.0], 'favoritos, ativos e total');
+        confere(count($m['mais_procurados']), 1, 'anúncios com mais propostas');
+    });
+    teste('vendedor sem nada: zeros e "—", sem erro', function () use ($db) {
+        $v = criarUsuario($db, 'vendedor', 'Vendedor Zerado');
+        $db->prepare("INSERT INTO vendedores (usuario_id, cpf_cnpj, nome_comercial) VALUES (?, '00000000000191', 'Zerado')")->execute([$v]);
+        $m = metricasVendedor($db, (int) $db->lastInsertId(), $v);
+        confere([$m['periodo']['recebidas'], $m['taxa_fechamento'], $m['nota'], $m['mais_procurados']], [0, null, null, []], 'zerado');
+    });
+    teste('painel do vendedor mostra "Seu desempenho" (e não para cadastro pendente)', function () use ($db, $porta, $base, $c, $csrf) {
+        $dados = ['usuario_id' => $c['vendedorUsuario'], 'usuario_tipo' => 'vendedor', 'usuario_nome' => 'Vendedor', 'csrf_token' => $csrf];
+        $ativo = requisicao($porta, 'GET', 'src/vendedor/dashboard.php', '', ['Accept: text/html'], criarSessao($base, $dados + ['usuario_status' => 'ativo']))['corpo'];
+        confere(strpos($ativo, 'Seu desempenho') !== false && strpos($ativo, 'R$ 150,00') !== false && strpos($ativo, '4,5') !== false, true, 'vendedor ativo');
+        $pendente = requisicao($porta, 'GET', 'src/vendedor/dashboard.php', '', ['Accept: text/html'], criarSessao($base, $dados + ['usuario_status' => 'pendente']))['corpo'];
+        confere(strpos($pendente, 'Seu desempenho'), false, 'cadastro pendente');
+    });
+    teste('cartão do anúncio e favoritos mostram a nota; vendedor sem avaliação não mostra', function () use ($db, $porta, $sessaoDe, $c) {
+        $lista = requisicao($porta, 'GET', 'src/anuncios.php', '', ['Accept: text/html'])['corpo'];
+        confere(strpos($lista, '<i class="fas fa-star" aria-hidden="true"></i> 4,5 <small>(2)</small>') !== false, true, 'nota na lista de anúncios');
+        $favoritos = requisicao($porta, 'GET', 'src/comprador/favoritos.php', '', ['Accept: text/html'], $sessaoDe($c['compradorUsuario'], 'comprador'))['corpo'];
+        confere(strpos($favoritos, '4,5 <small>(2)</small>') !== false, true, 'nota nos favoritos');
+        confere(preg_match_all('/class="nota-vendedor"/', $lista), 1, 'só o vendedor avaliado tem nota');
+    });
+    teste('conta de vendedor sem perfil (tabela vendedores): aviso claro, sem warning', function () use ($db, $porta, $base, $csrf) {
+        $usuario = criarUsuario($db, 'vendedor', 'Sem Perfil');
+        $sessao = criarSessao($base, ['usuario_id' => $usuario, 'usuario_tipo' => 'vendedor', 'usuario_status' => 'ativo', 'csrf_token' => $csrf]);
+        foreach (['src/vendedor/dashboard.php', 'src/vendedor/perfil.php', 'src/vendedor/anuncios.php', 'src/vendedor/negociacoes.php'] as $pagina) {
+            $r = requisicao($porta, 'GET', $pagina, '', ['Accept: text/html'], $sessao);
+            confere([$r['status'], strpos($r['corpo'], 'Seu perfil de vendedor não está disponível') !== false, strpos($r['corpo'], 'Warning')],
+                    [200, true, false], $pagina);
+        }
     });
     // =======================================================================
     secao('Páginas alteradas abrem sem erro de PHP');

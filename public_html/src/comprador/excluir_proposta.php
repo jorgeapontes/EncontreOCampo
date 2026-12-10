@@ -2,6 +2,7 @@
 // src/comprador/excluir_proposta.php
 
 require_once __DIR__ . '/../conexao.php'; 
+csrfExigirNoLink(); // ação por link: só com o ?csrf= da sessão (csrf_functions.php)
 require_once __DIR__ . '/../../includes/send_notification.php';
 
 $database = new Database();

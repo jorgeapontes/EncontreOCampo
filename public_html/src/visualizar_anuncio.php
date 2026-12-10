@@ -462,11 +462,11 @@ $url_volta_favorito = urlencode('../visualizar_anuncio?anuncio_id=' . $anuncio_i
                     <div class="produto-actions">
                         <?php if ($pode_negociar): ?>
                             <?php if ($favorito_id): ?>
-                                <a href="comprador/remover_favorito?favorito_id=<?php echo (int)$favorito_id; ?>" class="btn-action favoritado">
+                                <a href="comprador/remover_favorito?favorito_id=<?php echo (int)$favorito_id; ?>&<?= csrfParametro() ?>" class="btn-action favoritado">
                                     <i class="fas fa-heart"></i><span>Remover dos Favoritos</span>
                                 </a>
                             <?php else: ?>
-                                <a href="comprador/adicionar_favorito?produto_id=<?php echo $anuncio_id; ?>&redirect=<?php echo $url_volta_favorito; ?>" class="btn-action">
+                                <a href="comprador/adicionar_favorito?produto_id=<?php echo $anuncio_id; ?>&redirect=<?php echo $url_volta_favorito; ?>&<?= csrfParametro() ?>" class="btn-action">
                                     <i class="far fa-heart"></i><span>Adicionar aos Favoritos</span>
                                 </a>
                             <?php endif; ?>
@@ -720,7 +720,7 @@ $url_volta_favorito = urlencode('../visualizar_anuncio?anuncio_id=' . $anuncio_i
                                     <div class="card-header">
                                         <h3><?php echo htmlspecialchars($produto['nome']); ?></h3>
                                         <span class="vendedor">por <?php echo htmlspecialchars($produto['nome_vendedor']); ?></span>
-                                        <span class="local"><i class="fas fa-map-marker-alt"></i> <?php echo htmlspecialchars($produto['estado_vendedor']); ?></span>
+                                        <span class="local"><i class="fas fa-map-marker-alt"></i> <?php echo htmlspecialchars((string) $produto['estado_vendedor']); ?></span>
                                     </div>
 
                                     <div class="card-body">
@@ -734,7 +734,7 @@ $url_volta_favorito = urlencode('../visualizar_anuncio?anuncio_id=' . $anuncio_i
                                             <?php else: ?>
                                                 <p class="price">
                                                     R$ <?php echo number_format($desc_rel['preco_final'], 2, ',', '.'); ?>
-                                                    <span>/<?php echo htmlspecialchars($produto['unidade_medida']); ?></span>
+                                                    <span>/<?php echo htmlspecialchars((string) $produto['unidade_medida']); ?></span>
                                                 </p>
                                             <?php endif; ?>
                                         </div>

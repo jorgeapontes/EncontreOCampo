@@ -107,7 +107,8 @@ try {
                 v.estado AS estado_vendedor,
                 v.cidade AS cidade_vendedor,
                 u.id AS vendedor_usuario_id,
-                pl.limite_total_anuncios
+                pl.limite_total_anuncios,
+                " . buscaColunasNotaVendedor('u.id') . "
             ");
 
     // Adiciona as condições extras (pesquisa, categoria, estado) se houverem
@@ -590,7 +591,7 @@ foreach ($anuncios as &$a) {
                         <div class="card-header">
                             <h3><?= htmlspecialchars($anuncio['produto']) ?></h3>
                             <div class="card-subheader">
-                                <span class="vendedor"><i class="fas fa-store"></i> <?= htmlspecialchars((string) $anuncio['nome_vendedor']) ?></span>
+                                <span class="vendedor"><i class="fas fa-store"></i> <?= htmlspecialchars((string) $anuncio['nome_vendedor']) ?> <?= notaVendedorHtml($anuncio['nota_vendedor'] ?? null, $anuncio['avaliacoes_vendedor'] ?? 0) ?></span>
                                 <span><i class="fas fa-map-marker-alt"></i> <?= htmlspecialchars(trim(($anuncio['cidade_vendedor'] ? $anuncio['cidade_vendedor'] . '/' : '') . $anuncio['estado_vendedor'], '/')) ?></span>
                             </div>
                         </div>

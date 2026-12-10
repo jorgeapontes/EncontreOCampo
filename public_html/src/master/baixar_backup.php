@@ -24,4 +24,8 @@ header('Content-Type: application/gzip');
 header('Content-Disposition: attachment; filename="encontreocampo_' . $nome . '"');
 header('Content-Length: ' . filesize($arquivo));
 header('Cache-Control: no-store');
+// Arquivo vai direto (sem passar pelos buffers de página, que o guardariam na memória)
+while (ob_get_level() > 0) {
+    ob_end_clean();
+}
 readfile($arquivo);

@@ -350,7 +350,7 @@ if ($ultima_proposta_vendedor) {
                             Editar Contraproposta
                         </a>
                         
-                        <a href="desfazer_contraproposta?id=<?php echo $proposta_comprador_id; ?>" 
+                        <a href="desfazer_contraproposta?id=<?php echo $proposta_comprador_id; ?>&<?= csrfParametro() ?>" 
                         class="btn btn-warning"
                         onclick="return confirm('ATENÇÃO: Você está prestes a DESFAZER sua contraproposta.\n\n• A contraproposta será removida\n• A proposta voltará ao estado inicial\n• O comprador verá que você ainda não respondeu\n\nConfirma esta ação?')">
                         <i class="fas fa-undo"></i> 

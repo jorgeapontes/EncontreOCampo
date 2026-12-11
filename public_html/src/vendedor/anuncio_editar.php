@@ -368,25 +368,12 @@ $categorias_disponiveis = [
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Editar Anúncio</title>
     <link rel="stylesheet" href="../css/vendedor/anuncio_editar.css">
+    <link rel="stylesheet" href="../css/vendedor/navbar.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@100..900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@100..900&family=Zalando+Sans+SemiExpanded:wght@200..900&display=swap" rel="stylesheet">
 </head>
 <body>
-    <header>
-        <nav class="navbar">
-            <div class="nav-container">
-                <div class="logo">
-                    <a href="../../index" class="logo-link">
-                        <img src="../../img/logo-nova.png" alt="Logo">
-                        <div><h1>ENCONTRE</h1><h2>O CAMPO</h2></div>
-                    </a>
-                </div>
-                <ul class="nav-menu">
-                    <li class="nav-item"><a href="anuncios" class="nav-link">Voltar</a></li>
-                </ul>
-            </div>
-        </nav>
-    </header>
+    <?php $active_nav = 'meus_anuncios'; require __DIR__ . '/includes/navbar.php'; ?>
     <br>
 
     <div class="main-content">
@@ -948,12 +935,6 @@ $categorias_disponiveis = [
                 
                 // Adiciona ao body
                 document.body.appendChild(floatingBackButton);
-                
-                // Remove o menu de navegação original
-                const navMenu = document.querySelector('.nav-menu');
-                if (navMenu) {
-                    navMenu.style.display = 'none';
-                }
             }
             
             // Ajusta dinamicamente a altura da capa com base na largura da tela

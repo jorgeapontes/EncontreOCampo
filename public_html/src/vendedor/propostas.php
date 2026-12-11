@@ -142,11 +142,7 @@ function formatarStatusVendedor($status_negociacao, $status_comprador = null) {
 </head>
 <body>
     <?php
-    $active_nav = '';
-    $nav_items = [
-        ['key' => 'painel', 'label' => 'Painel',     'href' => 'dashboard'],
-        ['key' => 'perfil', 'label' => 'Meu Perfil', 'href' => 'perfil'],
-    ];
+    $active_nav = 'painel';
     require __DIR__ . '/includes/navbar.php';
     ?>
     <br>

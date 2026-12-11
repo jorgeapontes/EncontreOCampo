@@ -192,8 +192,8 @@ try {
                 </div>
                 <div class="aviso-item">
                     <h3><i class="fas fa-bell"></i> Plano de assinatura</h3>
-                    <p>Caso queria ter mais anúncios ativos, altere seu plano em "Meu Perfil".</p>
-                    <p class="aviso-link"><a href="perfil">Alterar plano</a></p>
+                    <p>Caso queira ter mais anúncios ativos, mude para um plano maior.</p>
+                    <p class="aviso-link"><a href="escolher_plano">Ver planos</a></p>
                 </div>
                 <div class="aviso-item">
                     <h3><i class="fas fa-box"></i> Alterar estoque</h3>

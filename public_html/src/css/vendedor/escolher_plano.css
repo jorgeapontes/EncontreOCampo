@@ -1,3 +1,25 @@
+/* src/css/vendedor/escolher_plano.css
+   Tela "Escolha seu Plano" do vendedor. Segue o visual da área do vendedor
+   (perfil.css): fundo cinza claro, cartões brancos, verde do site, Montserrat
+   no texto e Zalando Sans nos títulos. Navbar: navbar.css; rodapé: footer.css. */
+
+:root {
+    --primary-color: #4CAF50;
+    --primary-dark: #388E3C;
+    --primary-light: #C8E6C9;
+    --dark-color: #2E7D32;
+    --light-color: #F1F8E9;
+    --text-color: #212121;
+    --muted-color: #666666;
+    --border-color: #E0E0E0;
+    --white: #FFFFFF;
+    --gray: #F5F5F5;
+}
+
+html {
+    scrollbar-gutter: stable;
+}
+
 * {
     margin: 0;
     padding: 0;
@@ -5,131 +27,148 @@
 }
 
 body {
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    background: linear-gradient(135deg, #f5f7fa 0%, #e8f5e9 100%);
+    font-family: "Montserrat", sans-serif;
+    line-height: 1.6;
+    color: var(--text-color);
+    background-color: var(--gray);
     min-height: 100vh;
+}
+
+/* --- Conteúdo --- */
+.main-content {
+    max-width: 1200px;
+    margin: 20px auto 0;
+    padding: 20px;
 }
 
 .page-header {
     text-align: center;
-    margin: 40px 0 60px 0;
-    animation: fadeInDown 0.8s ease;
+    padding: 20px 20px 10px;
+    margin-bottom: 30px;
 }
 
 .page-header h1 {
+    font-family: "Zalando Sans SemiExpanded", sans-serif;
+    font-optical-sizing: auto;
     font-size: 2.5rem;
-    color: #2c3e50;
+    font-weight: 500;
+    color: var(--dark-color);
+    line-height: 1.2;
     margin-bottom: 10px;
-    font-weight: 700;
 }
 
 .page-header p {
-    font-size: 1.1rem;
-    color: #666;
+    font-size: 1.05rem;
+    color: var(--muted-color);
     max-width: 600px;
     margin: 0 auto;
 }
 
+/* --- Cartões dos planos --- */
 .planos-container {
-    display: flex;
-    justify-content: center;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 24px;
     align-items: stretch;
-    gap: 30px;
-    padding: 20px;
-    max-width: 100%;
-    margin: 0 auto;
-    flex-wrap: nowrap;
-    overflow-x: auto;
 }
 
 .card-plano {
-    background: white;
-    border: 2px solid #e8f5e9;
-    padding: 40px 30px;
-    border-radius: 20px;
-    width: 300px;
-    text-align: center;
-    transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
     position: relative;
-    overflow: hidden;
-    animation: fadeInUp 0.8s ease;
-}
-
-.card-plano::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 5px;
-    background: linear-gradient(90deg, #28a745, #20c997);
-    transform: scaleX(0);
-    transition: transform 0.4s ease;
+    display: flex;
+    flex-direction: column;
+    background-color: var(--white);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 32px 24px 28px;
+    text-align: center;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
 .card-plano:hover {
-    border-color: #28a745;
-    transform: translateY(-10px) scale(1.02);
-    box-shadow: 0 20px 40px rgba(40, 167, 69, 0.2);
+    transform: translateY(-4px);
+    border-color: var(--primary-light);
+    box-shadow: 0 8px 20px rgba(46, 125, 50, 0.12);
 }
 
-.card-plano:hover::before {
-    transform: scaleX(1);
+/* Plano que o vendedor já tem: borda verde e selo no topo */
+.card-plano:has(.selo-atual) {
+    border: 2px solid var(--primary-color);
+    box-shadow: 0 6px 16px rgba(76, 175, 80, 0.15);
+}
+
+.selo-atual {
+    position: absolute;
+    top: -13px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    background-color: var(--primary-color);
+    color: var(--white);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: 4px 14px;
+    border-radius: 20px;
 }
 
 .card-plano h2 {
-    font-size: 1.8rem;
-    color: #2c3e50;
-    margin-bottom: 20px;
-    font-weight: 700;
+    font-family: "Zalando Sans SemiExpanded", sans-serif;
+    font-size: 1.35rem;
+    font-weight: 500;
+    color: var(--dark-color);
+    line-height: 1.3;
+    margin-bottom: 18px;
 }
 
+/* --- Preço --- */
 .preco-wrapper {
-    margin: 30px 0;
-    padding: 20px;
-    background: linear-gradient(135deg, #e8f5e9 0%, #f1f9f1 100%);
-    border-radius: 15px;
+    background-color: var(--light-color);
+    border-radius: 8px;
+    padding: 18px 12px 14px;
+    margin-bottom: 22px;
 }
 
 .preco {
-    font-size: 3rem;
-    color: #28a745;
-    font-weight: 800;
-    margin: 0;
-    display: flex;
-    align-items: flex-start;
-    justify-content: center;
-    gap: 5px;
+    font-family: "Zalando Sans SemiExpanded", sans-serif;
+    font-size: 2.4rem;
+    font-weight: 600;
+    color: var(--text-color);
+    line-height: 1.1;
 }
 
 .preco .cifrao {
-    font-size: 1.5rem;
-    margin-top: 8px;
+    font-size: 1rem;
+    font-weight: 500;
+    color: var(--muted-color);
+    vertical-align: super;
+    margin-right: 2px;
 }
 
 .periodicidade {
-    color: #666;
-    font-size: 0.95rem;
-    margin-top: 8px;
-    font-weight: 500;
+    font-size: 0.85rem;
+    color: var(--muted-color);
+    margin-top: 4px;
 }
 
+/* --- Recursos --- */
 .recursos {
     list-style: none;
-    margin: 30px 0;
-    padding: 0;
     text-align: left;
+    margin-bottom: 26px;
+    flex-grow: 1;
 }
 
 .recursos li {
-    padding: 12px 0;
-    color: #555;
-    font-size: 0.95rem;
-    border-bottom: 1px solid #f0f0f0;
-    display: flex;
-    align-items: center;
-    gap: 10px;
+    position: relative;
+    padding: 9px 0 9px 30px;
+    font-size: 0.92rem;
+    color: var(--text-color);
+    border-bottom: 1px solid #F0F0F0;
 }
 
 .recursos li:last-child {
@@ -137,254 +176,169 @@ body {
 }
 
 .recursos li::before {
-    content: '✓';
-    color: #28a745;
-    font-weight: bold;
-    font-size: 1.2rem;
-    flex-shrink: 0;
+    content: "\f00c";
+    font-family: "Font Awesome 6 Free";
+    font-weight: 900;
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background-color: var(--primary-light);
+    color: var(--dark-color);
+    font-size: 0.65rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* --- Botões --- */
+.btn-assinar {
+    display: block;
+    width: 100%;
+    padding: 12px 20px;
+    border-radius: 6px;
+    background-color: var(--primary-color);
+    color: var(--white);
+    font-family: "Montserrat", sans-serif;
+    font-weight: 600;
+    font-size: 0.95rem;
+    text-decoration: none;
+    transition: background-color 0.2s ease;
+}
+
+.btn-assinar:hover {
+    background-color: var(--primary-dark);
+}
+
+.btn-assinar:focus-visible,
+.btn-voltar:focus-visible,
+.btn-gerenciar:focus-visible,
+.btn-fechar:focus-visible {
+    outline: 3px solid var(--primary-light);
+    outline-offset: 2px;
+}
+
+.btn-assinar.plano-atual {
+    background-color: var(--light-color);
+    color: var(--dark-color);
+    border: 1px solid var(--primary-light);
+    cursor: default;
+    pointer-events: none;
 }
 
 .voltar {
     text-align: center;
+    margin-top: 36px;
 }
 
 .btn-voltar {
     display: inline-block;
-    width: 200px;
-    background: #6c757d;
-    color: white;
-    padding: 12px 30px;
+    padding: 10px 28px;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background-color: var(--white);
+    color: var(--text-color);
+    font-weight: 500;
     text-decoration: none;
-    border-radius: 50px;
-    font-weight: 600;
-    font-size: 1rem;
-    transition: background 0.3s ease;
-    margin-top: 20px;
-    
+    transition: border-color 0.2s ease, color 0.2s ease;
 }
 
 .btn-voltar:hover {
-    background: #5a6268
+    border-color: var(--primary-color);
+    color: var(--dark-color);
 }
 
-
-.btn-assinar {
-    display: inline-block;
-    background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
-    color: white;
-    padding: 15px 40px;
-    text-decoration: none;
-    border-radius: 50px;
-    font-weight: 600;
-    font-size: 1rem;
-    transition: all 0.3s ease;
-    box-shadow: 0 5px 15px rgba(40, 167, 69, 0.3);
-    position: relative;
-    overflow: hidden;
-    margin-top: 10px;
-}
-
-.btn-assinar::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: -100%;
-    width: 100%;
-    height: 100%;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
-    transition: left 0.5s ease;
-}
-
-.btn-assinar:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 20px rgba(40, 167, 69, 0.4);
-}
-
-.btn-assinar:hover::before {
-    left: 100%;
-}
-
-.btn-assinar:active {
-    transform: translateY(0);
-}
-
-/* Animações */
-@keyframes fadeInDown {
-    from {
-        opacity: 0;
-        transform: translateY(-30px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-@keyframes fadeInUp {
-    from {
-        opacity: 0;
-        transform: translateY(30px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-
-/* FOOTER */
-.site-footer {
-    background-color: #2E7D32;
-    color: #fff;
-    margin-top: 80px;
-    padding: 10px;
-}
-
-.footer-container {
-    padding: 0 20px;
-}
-
-.footer-content {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-    gap: 40px;
-    padding: 50px 0 30px;
-}
-
-.footer-section h4 {
-    color: var(--primary-color);
-    margin-bottom: 20px;
-    font-size: 1.3rem;
-    font-weight: 600;
-}
-
-.footer-section ul {
-    list-style: none;
-    padding: 0;
-}
-
-.footer-section ul li {
-    margin-bottom: 12px;
-}
-
-.footer-section ul li a {
-    color: var(--light-color);
-    text-decoration: none;
-    transition: color 0.3s ease;
-    font-size: 1rem;
-}
-
-.footer-section ul li a:hover {
-    color: var(--primary-color);
-}
-
-
-.footer-bottom {
-    text-align: center;
-    padding: 25px 0;
-    border-top: 1px solid rgba(255,255,255,0.1);
-    color: white;
-    font-size: 0.9rem;
-}
-
-/* Responsividade */
-@media (max-width: 768px) {
-    .planos-container {
-        flex-direction: column;
-        align-items: center;
-    }
-    
-    .card-plano {
-        width: 100%;
-        max-width: 350px;
-    }
-    
-    .card-plano.destaque {
-        transform: scale(1);
-    }
-    
-    .page-header h1 {
-        font-size: 2rem;
-    }
-
-    .site-footer {
-        text-align: center;
-    }
-}
-
-@media (max-width: 480px) {
-    .preco {
-        font-size: 2.5rem;
-    }
-    
-    .card-plano {
-        padding: 30px 20px;
-    }
-
-    .site-footer{
-        text-align: center;
-    }
-}
-
-/* Estilos para o botão bloqueado */
-.btn-assinar.plano-atual {
-    background-color: #cbd5e0 !important;
-    color: #718096 !important;
-    cursor: not-allowed !important;
-    pointer-events: none !important;
-    border: 1px solid #a0aec0 !important;
-    box-shadow: none !important;
-    transform: none !important;
-}
-.selo-atual {
-    background: #28a745;
-    color: white;
-    font-size: 11px;
-    padding: 4px 10px;
-    border-radius: 20px;
-    display: inline-block;
-    margin-bottom: 10px;
-    font-weight: bold;
-    text-transform: uppercase;
-}
-/* Garantir que o card destaque não sobrescreva o cursor do botão bloqueado */
-.card-plano.destaque .btn-assinar.plano-atual {
-    background-color: #cbd5e0 !important;
-}
-
-/* --- ESTILOS DO MODAL --- */
+/* --- Modal "Mudar de Plano?" --- */
 .modal {
     display: none;
     position: fixed;
-    z-index: 1000;
-    left: 0; top: 0; width: 100%; height: 100%;
-    background-color: rgba(0,0,0,0.5);
-    align-items: center; justify-content: center;
+    inset: 0;
+    z-index: 2000;
+    background-color: rgba(0, 0, 0, 0.5);
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
 }
+
 .modal-content {
-    background-color: #fff;
+    background-color: var(--white);
     padding: 30px;
-    border-radius: 15px;
-    max-width: 400px;
-    width: 90%;
+    border-radius: 12px;
+    max-width: 440px;
+    width: 100%;
     text-align: center;
-    box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
 }
-.modal-content h3 { margin-bottom: 15px; color: #333; }
-.modal-content p { color: #666; margin-bottom: 25px; line-height: 1.5; }
+
+.modal-content h3 {
+    font-family: "Zalando Sans SemiExpanded", sans-serif;
+    font-weight: 500;
+    font-size: 1.3rem;
+    color: var(--dark-color);
+    margin-bottom: 12px;
+}
+
+.modal-content p {
+    color: var(--muted-color);
+    margin-bottom: 24px;
+}
+
 .btn-gerenciar {
-    background-color: #28a745;
-    color: white;
-    padding: 12px 25px;
-    text-decoration: none;
-    border-radius: 8px;
-    font-weight: bold;
     display: inline-block;
+    padding: 12px 24px;
+    border-radius: 6px;
+    background-color: var(--primary-color);
+    color: var(--white);
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color 0.2s ease;
 }
+
+.btn-gerenciar:hover {
+    background-color: var(--primary-dark);
+}
+
 .btn-fechar {
     display: block;
-    margin-top: 15px;
-    color: #999;
+    margin-top: 14px;
+    color: var(--muted-color);
+    font-size: 0.9rem;
     text-decoration: none;
-    font-size: 14px;
+}
+
+.btn-fechar:hover {
+    color: var(--text-color);
+}
+
+/* --- Celular --- */
+@media (max-width: 768px) {
+    .main-content {
+        padding: 15px;
+    }
+
+    .page-header h1 {
+        font-size: 1.9rem;
+    }
+
+    .page-header p {
+        font-size: 0.95rem;
+    }
+
+    .planos-container {
+        grid-template-columns: 1fr;
+        max-width: 420px;
+        margin: 0 auto;
+        gap: 28px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .card-plano,
+    .card-plano:hover {
+        transition: none;
+        transform: none;
+    }
 }

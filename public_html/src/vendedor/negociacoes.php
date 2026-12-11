@@ -232,7 +232,7 @@ try {
     <link rel="stylesheet" href="../css/vendedor/navbar.css">
 </head>
 <body>
-    <?php $active_nav = ''; require __DIR__ . '/includes/navbar.php'; ?>
+    <?php $active_nav = 'painel'; require __DIR__ . '/includes/navbar.php'; ?>
     <br>
     <div class="main-content">
         <section class="header">

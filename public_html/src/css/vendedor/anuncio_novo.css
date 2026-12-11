@@ -152,7 +152,7 @@ body {
 
 /* --- Conteúdo Principal --- */
 .main-content {
-    margin-top: 60px;
+    margin-top: 20px; /* menu compartilhado (navbar.css) não é fixo: não precisa compensar a altura */
     padding: 20px;
     max-width: 1200px;
     margin-left: auto;

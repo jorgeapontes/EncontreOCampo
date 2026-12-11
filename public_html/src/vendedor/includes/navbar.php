@@ -8,7 +8,7 @@
  * Requer o CSS:  <link rel="stylesheet" href="../css/vendedor/navbar.css">
  *
  * Variáveis opcionais (definir ANTES do require):
- *   $active_nav    string  chave do item ativo (ex.: painel|anuncios|chats|perfil|propostas)
+ *   $active_nav    string  chave do item ativo (painel|meus_anuncios|chats|perfil)
  *   $nav_items     array   sobrescreve os itens do meio do menu. Cada item:
  *                          ['key' => 'painel', 'label' => 'Painel', 'href' => 'dashboard']
  *                          (Home, sino e Sair são sempre renderizados automaticamente)
@@ -18,11 +18,12 @@
  */
 
 if (!isset($nav_items)) {
+    // Menu único da área do vendedor (as páginas não devem trocar estes itens)
     $nav_items = [
-        ['key' => 'anuncios', 'label' => 'Anúncios',   'href' => '../anuncios'],
-        ['key' => 'painel',   'label' => 'Painel',     'href' => 'dashboard'],
-        ['key' => 'chats',    'label' => 'Chats',      'href' => 'chats'],
-        ['key' => 'perfil',   'label' => 'Meu Perfil', 'href' => 'perfil'],
+        ['key' => 'painel',        'label' => 'Painel',        'href' => 'dashboard'],
+        ['key' => 'meus_anuncios', 'label' => 'Meus Anúncios', 'href' => 'anuncios'],
+        ['key' => 'chats',         'label' => 'Chats',         'href' => 'chats'],
+        ['key' => 'perfil',        'label' => 'Meu Perfil',    'href' => 'perfil'],
     ];
 }
 

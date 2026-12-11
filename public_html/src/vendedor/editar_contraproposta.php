@@ -181,17 +181,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <link rel="shortcut icon" href="../../img/logo-nova-128.png" type="image/x-icon">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="../css/vendedor/navbar.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&family=Zalando+Sans+SemiExpanded:ital,wght@0,200..900;1,200..900&display=swap" rel="stylesheet">
 </head>
 <body>
     <?php
-    $active_nav = 'propostas';
-    $nav_items = [
-        ['key' => 'painel',        'label' => 'Painel',          'href' => 'dashboard'],
-        ['key' => 'meus_anuncios', 'label' => 'Meus Anúncios',   'href' => 'anuncios'],
-        ['key' => 'propostas',     'label' => 'Propostas',       'href' => 'propostas'],
-        ['key' => 'precos',        'label' => 'Médias de Preços', 'href' => 'precos'],
-        ['key' => 'perfil',        'label' => 'Meu Perfil',      'href' => 'perfil'],
-    ];
+    $active_nav = 'painel';
     require __DIR__ . '/includes/navbar.php';
     ?>
 

@@ -83,12 +83,22 @@ try {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gerenciar Assinatura | Encontre o Campo</title>
+    <link rel="shortcut icon" href="../../img/logo-nova-128.png" type="image/x-icon">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="../css/vendedor/gerenciar_assinatura.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&family=Zalando+Sans+SemiExpanded:ital,wght@0,200..900;1,200..900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/vendedor/navbar.css">
+    <link rel="stylesheet" href="../css/vendedor/gerenciar_assinatura.css?v=20261211">
 </head>
 <body>
+<?php $active_nav = 'perfil'; require __DIR__ . '/includes/navbar.php'; ?>
 
 <div class="container">
+    <div class="page-header">
+        <h1>Gerenciar Assinatura</h1>
+    </div>
+
     <!-- Exibe mensagem de sucesso se veio do Stripe -->
     <?php if (isset($_GET['stripe_return']) && $_GET['stripe_return'] == 'success'): ?>
     <div class="mensagem-sucesso">
@@ -145,7 +155,7 @@ try {
                         <tr>
                             <td><?php echo date('d/m/Y', $invoice->created); ?></td>
                             <td>R$ <?php echo number_format($invoice->amount_paid / 100, 2, ',', '.'); ?></td>
-                            <td><a href="<?php echo $invoice->hosted_invoice_url; ?>" target="_blank" class="link-recibo"><i class="fa-solid fa-file-pdf"></i> Ver Recibo</a></td>
+                            <td><a href="<?php echo htmlspecialchars((string) $invoice->hosted_invoice_url); ?>" target="_blank" rel="noopener" class="link-recibo"><i class="fa-solid fa-file-pdf"></i> Ver Recibo</a></td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>

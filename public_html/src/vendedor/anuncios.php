@@ -99,11 +99,6 @@ try {
 <body>
     <?php
     $active_nav = 'meus_anuncios';
-    $nav_items = [
-        ['key' => 'painel',        'label' => 'Dashboard',    'href' => 'dashboard'],
-        ['key' => 'meus_anuncios', 'label' => 'Meus Anúncios', 'href' => 'anuncios'],
-        ['key' => 'perfil',        'label' => 'Perfil',       'href' => 'perfil'],
-    ];
     require __DIR__ . '/includes/navbar.php';
     ?>
     <br>

@@ -18,6 +18,9 @@ if (!$dados || !isset($dados['acao']) || !isset($dados['id'])) {
     exit();
 }
 
+// Erro que pode ser mostrado ao usuário como está
+class AvisoResposta extends Exception {}
+
 $acao = $dados['acao'];
 $pt_id = (int)$dados['id'];
 $usuario_id = (int)$_SESSION['usuario_id'];
@@ -34,12 +37,19 @@ try {
                p.produto_id as proposta_produto_id, 
                p.comprador_id as proposta_comprador_id, 
                p.vendedor_id as proposta_vendedor_id,
+               p.status as pedido_status,
+               p.preco_proposto as pedido_preco,
+               p.quantidade_proposta as pedido_quantidade,
+               p.transportador_id as pedido_transportador_id,
+               p.frete_resolvido as pedido_frete_resolvido,
+               DATE_ADD(DATE(pt.data_criacao), INTERVAL pt.prazo_entrega DAY) as data_entrega_prevista,
                t.id as transportador_id_sistema, 
                t.usuario_id as transportador_usuario_id
         FROM propostas_transportadores pt
         JOIN propostas p ON pt.proposta_id = p.ID
         LEFT JOIN transportadores t ON pt.transportador_id = t.id
-        WHERE pt.id = :id LIMIT 1";
+        WHERE pt.id = :id LIMIT 1
+        FOR UPDATE";
     $stmt = $conn->prepare($sql);
     $stmt->bindParam(':id', $pt_id, PDO::PARAM_INT);
     $stmt->execute();
@@ -53,10 +63,20 @@ try {
 
     // VERIFICAÇÃO CRÍTICA: Verificar se a proposta já foi respondida
     if (!empty($row['status']) && $row['status'] !== 'pendente') {
-        throw new Exception('Esta proposta já foi ' . $row['status']);
+        throw new AvisoResposta($row['status'] === 'cancelada'
+            ? 'O transportador trocou esta proposta por uma nova. Veja a mais recente no chat.'
+            : 'Esta proposta já foi ' . $row['status'] . '.');
     }
 
     if ($acao === 'aceitar') {
+        // Um pedido só pode ter um transportador
+        if (!empty($row['pedido_frete_resolvido']) || !empty($row['pedido_transportador_id'])) {
+            throw new AvisoResposta('Você já escolheu um transportador para este pedido.');
+        }
+        if ($row['pedido_status'] !== 'aceita') {
+            throw new AvisoResposta('Este pedido não está mais ativo.');
+        }
+
         // Resolver id do transportador na tabela `transportadores` (prioritário) para checagens
         $transportador_sistema_id = null;
         if (!empty($row['transportador_id_sistema'])) {
@@ -84,40 +104,55 @@ try {
         $stmt_up->bindParam(':id', $pt_id, PDO::PARAM_INT);
         $stmt_up->execute();
 
-        // Atualizar a proposta principal
-        $sql_pm = "UPDATE propostas SET data_atualizacao = NOW() WHERE ID = :pid";
+        // O pedido recebe o transportador e o frete aceitos (sai de "disponíveis")
+        $valor_total = round((float)$row['pedido_preco'] * (int)$row['pedido_quantidade'] + (float)$row['valor_frete'], 2);
+        $sql_pm = "UPDATE propostas
+                   SET transportador_id = :tid, valor_frete = :frete, valor_total = :total,
+                       data_entrega_estimada = :data_prevista, frete_resolvido = 1, data_atualizacao = NOW()
+                   WHERE ID = :pid";
         $stmt_pm = $conn->prepare($sql_pm);
-        $stmt_pm->bindParam(':pid', $row['proposta_id'], PDO::PARAM_INT);
+        $stmt_pm->bindValue(':tid', $transportador_sistema_id, $transportador_sistema_id === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
+        $stmt_pm->bindValue(':frete', $row['valor_frete']);
+        $stmt_pm->bindValue(':total', $valor_total);
+        $stmt_pm->bindValue(':data_prevista', $row['data_entrega_prevista']);
+        $stmt_pm->bindValue(':pid', $row['proposta_id'], PDO::PARAM_INT);
         $stmt_pm->execute();
 
-        // Marcar frete como resolvido na proposta principal para que não apareça em disponiveis.php
-        $sql_mark_resolvido = "UPDATE propostas SET frete_resolvido = 1 WHERE ID = :pid";
-        $stmt_mark = $conn->prepare($sql_mark_resolvido);
-        $stmt_mark->bindParam(':pid', $row['proposta_id'], PDO::PARAM_INT);
-        $stmt_mark->execute();
-
-        // Além da proposta transportador (p.ID), também marcar a proposta original (acordo comprador-vendedor)
-        // A proposta original normalmente tem mesmo produto_id/comprador_id/vendedor_id e transportador_id IS NULL
-        $sql_find_orig = "SELECT ID FROM propostas WHERE produto_id = :produto_id AND comprador_id = :comprador_id AND vendedor_id = :vendedor_id AND (transportador_id IS NULL OR transportador_id = 0) ORDER BY data_inicio DESC LIMIT 1";
-        $st_find = $conn->prepare($sql_find_orig);
-        $st_find->bindParam(':produto_id', $row['proposta_produto_id'], PDO::PARAM_INT);
-        $st_find->bindParam(':comprador_id', $row['proposta_comprador_id'], PDO::PARAM_INT);
-        $st_find->bindParam(':vendedor_id', $row['proposta_vendedor_id'], PDO::PARAM_INT);
-        $st_find->execute();
-        $orig = $st_find->fetch(PDO::FETCH_ASSOC);
-        if ($orig && (int)$orig['ID'] !== (int)$row['proposta_id']) {
-            $sql_up_orig = "UPDATE propostas SET frete_resolvido = 1 WHERE ID = :orig_id";
-            $st_up_orig = $conn->prepare($sql_up_orig);
-            $st_up_orig->bindParam(':orig_id', $orig['ID'], PDO::PARAM_INT);
-            $st_up_orig->execute();
+        // As outras propostas de frete ainda abertas para este pedido ficam recusadas,
+        // e cada transportador recebe o aviso no próprio chat
+        $st_outras = $conn->prepare("SELECT pt.id, t.usuario_id FROM propostas_transportadores pt
+                                     LEFT JOIN transportadores t ON t.id = pt.transportador_id
+                                     WHERE pt.proposta_id = :pid AND pt.id <> :id AND pt.status = 'pendente'");
+        $st_outras->execute([':pid' => $row['proposta_id'], ':id' => $pt_id]);
+        $outras = $st_outras->fetchAll(PDO::FETCH_ASSOC);
+        if ($outras) {
+            $conn->prepare("UPDATE propostas_transportadores SET status = 'recusada', data_resposta = NOW()
+                            WHERE proposta_id = :pid AND id <> :id AND status = 'pendente'")
+                 ->execute([':pid' => $row['proposta_id'], ':id' => $pt_id]);
+            $avisados = [];
+            foreach ($outras as $outra) {
+                $uid_outro = (int)$outra['usuario_id'];
+                if (!$uid_outro || $uid_outro === (int)$transportador_usuario_id_chat || isset($avisados[$uid_outro])) continue;
+                $avisados[$uid_outro] = true;
+                $st_c = $conn->prepare("SELECT id FROM chat_conversas WHERE proposta_id = :pid AND transportador_id = :tid LIMIT 1");
+                $st_c->execute([':pid' => $row['proposta_id'], ':tid' => $uid_outro]);
+                $conv_outra = $st_c->fetchColumn();
+                if ($conv_outra) {
+                    $conn->prepare("INSERT INTO chat_mensagens (conversa_id, remetente_id, mensagem, tipo, dados_json)
+                                    VALUES (:cid, :rid, :msg, 'texto', '{\"sistema\":true}')")
+                         ->execute([':cid' => $conv_outra, ':rid' => $usuario_id, ':msg' => 'O comprador escolheu outro transportador para este pedido.']);
+                }
+            }
         }
 
         // Preparar endereços vendedor/comprador
         $end_origem = '';
         $end_destino = '';
+        $v = null;
         // vendedor
         if (!empty($row['proposta_vendedor_id'])) {
-            $sql_v = "SELECT rua, numero, complemento, cidade, estado, cep, nome_comercial FROM vendedores WHERE id = :vid LIMIT 1";
+            // propostas.vendedor_id guarda o id do USUÁRIO do vendedor (não o id da tabela vendedores)
+            $sql_v = "SELECT id, rua, numero, complemento, cidade, estado, cep, nome_comercial FROM vendedores WHERE usuario_id = :vid LIMIT 1";
             $st_v = $conn->prepare($sql_v);
             $st_v->bindParam(':vid', $row['proposta_vendedor_id'], PDO::PARAM_INT);
             $st_v->execute();
@@ -138,25 +173,8 @@ try {
             }
         }
 
-        // Resolver vendedor_id para inserir em entregas
-        $vendedor_para_entrega = null;
-        if (!empty($row['proposta_vendedor_id'])) {
-            // Tentar como id da tabela vendedores
-            $st_vchk = $conn->prepare("SELECT id FROM vendedores WHERE id = :vid LIMIT 1");
-            $st_vchk->bindParam(':vid', $row['proposta_vendedor_id'], PDO::PARAM_INT);
-            $st_vchk->execute();
-            $vchk = $st_vchk->fetch(PDO::FETCH_ASSOC);
-            if ($vchk) {
-                $vendedor_para_entrega = $vchk['id'];
-            } else {
-                // Tentar como usuario_id (legado)
-                $st_vchk2 = $conn->prepare("SELECT id FROM vendedores WHERE usuario_id = :uid LIMIT 1");
-                $st_vchk2->bindParam(':uid', $row['proposta_vendedor_id'], PDO::PARAM_INT);
-                $st_vchk2->execute();
-                $vchk2 = $st_vchk2->fetch(PDO::FETCH_ASSOC);
-                if ($vchk2) $vendedor_para_entrega = $vchk2['id'];
-            }
-        }
+        // vendedor_id em entregas é o id da tabela vendedores
+        $vendedor_para_entrega = !empty($v['id']) ? (int)$v['id'] : null;
 
         // Criar entrega
         $sql_ent = "INSERT INTO entregas (produto_id, transportador_id, endereco_origem, endereco_destino, status, data_solicitacao, valor_frete, vendedor_id, comprador_id, data_aceitacao, observacoes, status_detalhado) VALUES (:produto_id, :transportador_id, :end_origem, :end_destino, 'pendente', NOW(), :valor_frete, :vendedor_id, :comprador_id, NOW(), :observacoes, 'aguardando_entrega')";
@@ -235,7 +253,7 @@ try {
     } elseif ($acao === 'recusar') {
         // Verificar se já foi respondida
         if (!empty($row['status']) && $row['status'] !== 'pendente') {
-            throw new Exception('Esta proposta já foi ' . $row['status']);
+            throw new AvisoResposta('Esta proposta já foi ' . $row['status'] . '.');
         }
         
         $sql_up = "UPDATE propostas_transportadores SET status = 'recusada', data_resposta = NOW() WHERE id = :id";
@@ -293,6 +311,10 @@ try {
 
     throw new Exception('Ação inválida');
 
+} catch (AvisoResposta $e) {
+    if ($conn && $conn->inTransaction()) $conn->rollBack();
+    echo json_encode(['success' => false, 'erro' => $e->getMessage()]);
+    exit();
 } catch (Exception $e) {
     if ($conn && $conn->inTransaction()) $conn->rollBack();
     error_log("Erro em responder_proposta.php (chat_transportador, pt_id={$pt_id}): " . $e->getMessage());

@@ -41,6 +41,13 @@ if (!$entrega) {
     exit();
 }
 
+// Resumo para o transportador conferir qual entrega está concluindo
+$stmt_resumo = $db->prepare("SELECT p.nome AS produto_nome, c.nome_comercial AS comprador_nome
+                             FROM produtos p LEFT JOIN compradores c ON c.usuario_id = :comprador
+                             WHERE p.id = :produto LIMIT 1");
+$stmt_resumo->execute([':comprador' => $entrega['comprador_id'], ':produto' => $entrega['produto_id']]);
+$resumo = $stmt_resumo->fetch(PDO::FETCH_ASSOC) ?: [];
+
 $erro = '';
 $sucesso = '';
 
@@ -70,6 +77,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (empty($erro)) {
+        $assinatura_b64 = preg_replace('#^data:image/png;base64,#', '', (string)$assinatura_base64);
+        $data_assinatura = base64_decode(str_replace(' ', '+', $assinatura_b64), true);
+        $info_assinatura = ($data_assinatura !== false && strlen($data_assinatura) <= 2 * 1024 * 1024)
+            ? @getimagesizefromstring($data_assinatura) : false;
+        if (!$info_assinatura || ($info_assinatura['mime'] ?? '') !== 'image/png') {
+            $erro = "Não foi possível ler a assinatura. Peça para assinar de novo.";
+        }
+    }
+
+    if (empty($erro)) {
         try {
             // 1. Processar Foto
             $nome_foto = "entrega_" . $entrega_id . "_" . time() . "." . $ext;
@@ -79,10 +96,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 mkdir("../../uploads/entregas/", 0777, true);
             }
 
-            // 2. Processar Assinatura (Base64 para Imagem)
-            $assinatura_img = str_replace('data:image/png;base64,', '', $assinatura_base64);
-            $assinatura_img = str_replace(' ', '+', $assinatura_img);
-            $data_assinatura = base64_decode($assinatura_img);
+            // 2. Assinatura (já conferida acima como PNG)
             $nome_assinatura = "assinatura_" . $entrega_id . "_" . time() . ".png";
             $caminho_assinatura = "../../uploads/entregas/" . $nome_assinatura;
 
@@ -98,15 +112,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                    status_detalhado = 'finalizada',
                                    foto_comprovante = :foto, 
                                    assinatura_comprovante = :assinatura,
-                                   data_entrega = NOW() 
-                               WHERE id = :id";
-                
+                                   data_entrega = NOW()
+                               WHERE id = :id AND transportador_id = :transportador_id
+                                 AND status IN ('pendente','em_transporte')";
+
                 $stmt_up = $db->prepare($sql_update);
                 $stmt_up->execute([
                     ':foto' => $nome_foto,
                     ':assinatura' => $nome_assinatura,
-                    ':id' => $entrega_id
+                    ':id' => $entrega_id,
+                    ':transportador_id' => $transportador_id
                 ]);
+                if ($stmt_up->rowCount() === 0) {
+                    header("Location: historico?sucesso=" . urlencode("Esta entrega já estava concluída."));
+                    exit();
+                }
 
                 // NOTIFICAÇÃO: Buscar informações para notificar comprador e vendedor
                 $sql_info = "SELECT 
@@ -183,7 +203,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $erro = "Erro ao salvar a foto no servidor.";
             }
         } catch (Exception $e) {
-            $erro = "Erro técnico: " . $e->getMessage();
+            error_log("concluir_entrega (entrega $entrega_id): " . $e->getMessage());
+            $erro = "Não foi possível concluir a entrega agora. Tente de novo.";
         }
     }
 }
@@ -202,15 +223,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <div class="container">
         <h2><i class="fas fa-check-circle"></i> Finalizar Entrega</h2>
 
+        <div class="resumo-entrega">
+            <strong>Entrega #<?php echo (int)$entrega['id']; ?></strong> &bull; <?php echo htmlspecialchars($resumo['produto_nome'] ?? 'Produto'); ?><br>
+            <?php if (!empty($resumo['comprador_nome'])): ?>Para: <?php echo htmlspecialchars($resumo['comprador_nome']); ?><br><?php endif; ?>
+            <?php echo htmlspecialchars($entrega['endereco_destino'] ?? ''); ?><br>
+            Frete: R$ <?php echo number_format((float)$entrega['valor_frete'], 2, ',', '.'); ?>
+        </div>
+
         <?php if ($erro): ?>
-            <div class="alert alert-danger"><?php echo $erro; ?></div>
+            <div class="alert alert-danger"><?php echo htmlspecialchars($erro); ?></div>
         <?php endif; ?>
 
         <form action="" method="POST" enctype="multipart/form-data" id="form-concluir">
             
             <div class="form-group">
                 <label for="foto_comprovante">1. Foto do Comprovante (Obrigatório)</label>
-                <input type="file" name="foto_comprovante" id="foto_comprovante" accept="image/*" capture="camera" required>
+                <input type="file" name="foto_comprovante" id="foto_comprovante" accept="image/*" capture="environment" required>
                 <div id="preview-container">
                     <img id="preview-image" src="" alt="Preview">
                 </div>
@@ -246,15 +274,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             backgroundColor: 'rgb(255, 255, 255)'
         });
 
-        // Ajustar tamanho do canvas dinamicamente
+        // Ajustar o tamanho do canvas só quando a LARGURA muda (girar o celular).
+        // No celular, rolar a página muda a altura da janela; antes isso apagava a assinatura.
+        let larguraCanvas = 0;
         function resizeCanvas() {
+            if (canvas.offsetWidth === larguraCanvas) return;
+            larguraCanvas = canvas.offsetWidth;
+            const tracos = signaturePad.toData();
             const ratio = Math.max(window.devicePixelRatio || 1, 1);
             canvas.width = canvas.offsetWidth * ratio;
             canvas.height = canvas.offsetHeight * ratio;
             canvas.getContext("2d").scale(ratio, ratio);
-            signaturePad.clear(); 
+            signaturePad.clear();
+            if (tracos.length) signaturePad.fromData(tracos);
         }
-        window.onresize = resizeCanvas;
+        window.addEventListener('resize', resizeCanvas);
         resizeCanvas();
 
         // Botão Limpar
@@ -289,6 +323,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Exporta a assinatura do canvas para o campo oculto em Base64
             const data = signaturePad.toDataURL('image/png');
             document.getElementById('assinatura_data').value = data;
+
+            const botao = this.querySelector('.btn-submit');
+            botao.disabled = true;
+            botao.innerHTML = '<i class="fas fa-spinner fa-spin"></i> ENVIANDO...';
         });
     </script>
 </body>

@@ -555,7 +555,7 @@ try {
                     $sql_cc = "SELECT DISTINCT c.id, u.id as usuario_id, u.nome, c.nome_comercial 
                                FROM compradores c 
                                INNER JOIN usuarios u ON c.usuario_id = u.id 
-                               INNER JOIN entregas e ON e.comprador_id = c.id 
+                               INNER JOIN entregas e ON e.comprador_id = c.usuario_id  
                                WHERE e.transportador_id = :transportador_id AND (e.status = 'entregue' OR e.status_detalhado = 'finalizada') 
                                ORDER BY u.nome ASC";
                     $stmt_cc = $conn->prepare($sql_cc);

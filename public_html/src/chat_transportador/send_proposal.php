@@ -16,12 +16,24 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit();
 }
 
-$conversa_id = isset($_POST['conversa_id']) ? (int)$_POST['conversa_id'] : 0;
-$valor = isset($_POST['valor']) ? floatval(str_replace(',', '.', $_POST['valor'])) : 0.0;
-$data_entrega = isset($_POST['data_entrega']) ? trim($_POST['data_entrega']) : null; // YYYY-MM-DD
+// Erro que pode ser mostrado ao usuário como está
+class AvisoProposta extends Exception {}
 
-if ($conversa_id <= 0 || $valor <= 0 || !$data_entrega) {
-    echo json_encode(['success' => false, 'error' => 'Dados inválidos']);
+$conversa_id = isset($_POST['conversa_id']) ? (int)$_POST['conversa_id'] : 0;
+$valor = isset($_POST['valor']) ? round((float)str_replace(',', '.', (string)$_POST['valor']), 2) : 0.0;
+$data_entrega = isset($_POST['data_entrega']) ? trim((string)$_POST['data_entrega']) : ''; // YYYY-MM-DD
+
+$data_ok = DateTime::createFromFormat('!Y-m-d', $data_entrega);
+if ($conversa_id <= 0 || $valor <= 0 || $valor > 1000000 || !$data_ok || $data_ok->format('Y-m-d') !== $data_entrega) {
+    echo json_encode(['success' => false, 'error' => 'Preencha o valor do frete e a data de entrega.']);
+    exit();
+}
+if ($data_entrega < date('Y-m-d')) {
+    echo json_encode(['success' => false, 'error' => 'A data de entrega não pode ser no passado.']);
+    exit();
+}
+if ($data_entrega > date('Y-m-d', strtotime('+1 year'))) {
+    echo json_encode(['success' => false, 'error' => 'A data de entrega está longe demais.']);
     exit();
 }
 
@@ -32,14 +44,14 @@ try {
     $conn->beginTransaction();
 
     // Buscar dados da conversa
-    $sql = "SELECT produto_id, comprador_id, vendedor_id, transportador_id FROM chat_conversas WHERE id = :cid LIMIT 1";
+    $sql = "SELECT produto_id, proposta_id, comprador_id, vendedor_id, transportador_id FROM chat_conversas WHERE id = :cid LIMIT 1";
     $stmt = $conn->prepare($sql);
     $stmt->bindParam(':cid', $conversa_id, PDO::PARAM_INT);
     $stmt->execute();
     $conv = $stmt->fetch(PDO::FETCH_ASSOC);
-    
+
     // Verificar se o usuário logado é o transportador da conversa
-    if (!$conv || $conv['transportador_id'] != $_SESSION['usuario_id']) {
+    if (!$conv || (int)$conv['transportador_id'] !== (int)$_SESSION['usuario_id']) {
         throw new Exception('Apenas o transportador desta conversa pode enviar propostas');
     }
 
@@ -47,10 +59,6 @@ try {
     $comprador_id = (int)$conv['comprador_id'];
     $vendedor_id = (int)$conv['vendedor_id'];
     $transportador_usuario_id = (int)$conv['transportador_id'];
-
-    if (!$transportador_usuario_id) {
-        throw new Exception('Transportador não definido nesta conversa');
-    }
 
     // Buscar id do transportador na tabela transportadores
     $sql_t = "SELECT id FROM transportadores WHERE usuario_id = :uid LIMIT 1";
@@ -61,51 +69,53 @@ try {
     if (!$trow) throw new Exception('Transportador não encontrado');
     $transportador_id = (int)$trow['id'];
 
-    // Buscar a proposta de venda já existente para esta conversa (comprador/vendedor/produto).
-    // A proposta de frete NÃO cria uma nova proposta em `propostas`: ela atualiza a proposta de venda existente.
-    $sql_find = "SELECT ID, preco_proposto, quantidade_proposta
-                 FROM propostas
-                 WHERE comprador_id = :comprador_id
-                   AND vendedor_id = :vendedor_id
-                   AND produto_id = :produto_id
-                 ORDER BY data_inicio DESC
-                 LIMIT 1";
-    $stmt_find = $conn->prepare($sql_find);
+    // O pedido é o da própria conversa (chat_conversas.proposta_id). O mesmo comprador pode
+    // ter vários pedidos do mesmo produto e vendedor: buscar "o mais recente" pegava o pedido errado.
+    if (!empty($conv['proposta_id'])) {
+        $sql_find = "SELECT ID, status, opcao_frete, transportador_id, frete_resolvido
+                     FROM propostas
+                     WHERE ID = :proposta_id AND comprador_id = :comprador_id AND produto_id = :produto_id
+                     FOR UPDATE";
+        $stmt_find = $conn->prepare($sql_find);
+        $stmt_find->bindValue(':proposta_id', (int)$conv['proposta_id'], PDO::PARAM_INT);
+    } else {
+        // Conversas antigas, sem o pedido gravado
+        $sql_find = "SELECT ID, status, opcao_frete, transportador_id, frete_resolvido
+                     FROM propostas
+                     WHERE comprador_id = :comprador_id AND vendedor_id = :vendedor_id AND produto_id = :produto_id
+                     ORDER BY data_inicio DESC
+                     LIMIT 1
+                     FOR UPDATE";
+        $stmt_find = $conn->prepare($sql_find);
+        $stmt_find->bindParam(':vendedor_id', $vendedor_id, PDO::PARAM_INT);
+    }
     $stmt_find->bindParam(':comprador_id', $comprador_id, PDO::PARAM_INT);
-    $stmt_find->bindParam(':vendedor_id', $vendedor_id, PDO::PARAM_INT);
     $stmt_find->bindParam(':produto_id', $produto_id, PDO::PARAM_INT);
     $stmt_find->execute();
-    $proposta_existente = $stmt_find->fetch(PDO::FETCH_ASSOC);
+    $pedido = $stmt_find->fetch(PDO::FETCH_ASSOC);
 
-    if (!$proposta_existente) {
+    if (!$pedido) {
         throw new Exception('Nenhuma proposta de venda encontrada para esta conversa');
     }
+    if ($pedido['status'] !== 'aceita' || $pedido['opcao_frete'] !== 'entregador') {
+        throw new AvisoProposta('Este pedido não está mais esperando transportador.');
+    }
+    if (!empty($pedido['frete_resolvido']) || !empty($pedido['transportador_id'])) {
+        throw new AvisoProposta('O comprador já escolheu um transportador para este pedido.');
+    }
 
-    $proposta_id = (int)$proposta_existente['ID'];
-    $preco_proposto = (float)$proposta_existente['preco_proposto'];
-    $quantidade_proposta = (int)$proposta_existente['quantidade_proposta'];
+    $proposta_id = (int)$pedido['ID'];
 
-    // valor_total = (preço * quantidade já propostos) + valor do frete
-    $valor_total = ($preco_proposto * $quantidade_proposta) + $valor;
+    // O pedido só recebe transportador e frete quando o comprador ACEITA (responder_proposta.php).
+    // Antes, gravar aqui tirava o pedido da lista dos outros transportadores e ficava preso
+    // mesmo se o comprador recusasse.
 
-    // Acrescentar os valores da proposta de frete na proposta de venda existente
-    $sql_up_prop = "UPDATE propostas
-                    SET valor_frete = :valor_frete,
-                        valor_total = :valor_total,
-                        opcao_frete = 'entregador',
-                        data_entrega_estimada = :data_entrega,
-                        transportador_id = :transportador_id,
-                        data_atualizacao = NOW()
-                    WHERE ID = :proposta_id";
-    $stmt_up_prop = $conn->prepare($sql_up_prop);
-    $stmt_up_prop->bindParam(':valor_frete', $valor);
-    $stmt_up_prop->bindParam(':valor_total', $valor_total);
-    $stmt_up_prop->bindParam(':data_entrega', $data_entrega);
-    $stmt_up_prop->bindParam(':transportador_id', $transportador_id, PDO::PARAM_INT);
-    $stmt_up_prop->bindParam(':proposta_id', $proposta_id, PDO::PARAM_INT);
-    if (!$stmt_up_prop->execute()) throw new Exception('Erro ao atualizar a proposta de venda com os dados do frete');
+    // Uma nova proposta deste transportador substitui a anterior ainda sem resposta
+    $sql_cancela = "UPDATE propostas_transportadores SET status = 'cancelada', data_resposta = NOW()
+                    WHERE proposta_id = :proposta_id AND transportador_id = :transportador_id AND status = 'pendente'";
+    $stmt_cancela = $conn->prepare($sql_cancela);
+    $stmt_cancela->execute([':proposta_id' => $proposta_id, ':transportador_id' => $transportador_id]);
 
-    // Inserir na tabela propostas_transportadores (proposta DO transportador)
     // calcular prazo (dias) a partir de data_entrega
     $prazo = 0;
     $ts = strtotime($data_entrega);
@@ -125,8 +135,8 @@ try {
     $propostas_transportador_id = (int)$conn->lastInsertId();
 
     // Inserir mensagem no chat informando a proposta (tipo 'proposta')
-    $mensagem_texto = "*PROPOSTA DE ENTREGA*\nValor: R$ " . number_format($valor, 2, ',', '.') . "\nPrazo: " . $data_entrega . "\nID: " . $propostas_transportador_id;
-    $dados_json = json_encode(['proposta_id' => $proposta_id, 'propostas_transportador_id' => $propostas_transportador_id, 'valor' => $valor, 'prazo' => $data_entrega]);
+    $mensagem_texto = "*PROPOSTA DE ENTREGA*\nValor: R$ " . number_format($valor, 2, ',', '.') . "\nPrazo: " . date('d/m/Y', strtotime($data_entrega)) . "\nID: " . $propostas_transportador_id;
+    $dados_json = json_encode(['proposta_id' => $proposta_id, 'propostas_transportador_id' => $propostas_transportador_id, 'valor' => $valor, 'prazo' => date('d/m/Y', strtotime($data_entrega))]);
 
     $sql_msg = "INSERT INTO chat_mensagens (conversa_id, remetente_id, mensagem, tipo, dados_json) VALUES (:conversa_id, :remetente_id, :mensagem, 'proposta', :dados_json)";
     $stmt_msg = $conn->prepare($sql_msg);
@@ -148,6 +158,10 @@ try {
     echo json_encode(['success' => true, 'proposta_id' => $proposta_id, 'propostas_transportador_id' => $propostas_transportador_id]);
     exit();
 
+} catch (AvisoProposta $e) {
+    if ($conn && $conn->inTransaction()) $conn->rollBack();
+    echo json_encode(['success' => false, 'error' => $e->getMessage()]);
+    exit();
 } catch (Exception $e) {
     if ($conn && $conn->inTransaction()) $conn->rollBack();
     error_log("Erro em send_proposal.php (conversa_id={$conversa_id}): " . $e->getMessage());

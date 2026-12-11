@@ -1,4 +1,5 @@
 :root { --primary: #2E7D32; --dark: #1b5e20; --light: #f1f8e9; }
+*, *::before, *::after { box-sizing: border-box; }
 body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f4f4f4; margin: 0; padding: 20px; }
 .container { max-width: 500px; margin: 0 auto; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
 h2 { color: var(--primary); text-align: center; margin-bottom: 25px; }
@@ -33,4 +34,13 @@ input[type="file"] { width: 100%; padding: 10px; border: 1px solid #ddd; border-
 .link-cancelar {
     color: #666;
     text-decoration: none;
+}
+
+/* Qual entrega está sendo concluída (o mesmo comprador pode ter várias) */
+.resumo-entrega { background: var(--light); border-left: 4px solid var(--primary); border-radius: 8px; padding: 12px 14px; margin-bottom: 20px; font-size: 0.95rem; color: #333; line-height: 1.5; }
+.resumo-entrega strong { color: var(--dark); }
+
+@media (max-width: 480px) {
+    body { padding: 10px; }
+    .container { padding: 18px 14px; }
 }

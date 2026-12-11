@@ -300,11 +300,11 @@ try {
             </div>
             <div>
                 <label>Valor do frete (R$)</label>
-                <input type="number" id="proposta-valor" step="0.01" min="0" class="modal-proposta-input" />
+                <input type="number" id="proposta-valor" step="0.01" min="0" inputmode="decimal" class="modal-proposta-input" />
             </div>
             <div>
                 <label>Data limite de entrega</label>
-                <input type="date" id="proposta-data" class="modal-proposta-input" />
+                <input type="date" id="proposta-data" class="modal-proposta-input" min="<?php echo date('Y-m-d'); ?>" />
             </div>
             <div class="modal-proposta-footer">
                 <button id="enviar-proposta" class="btn-proposta-enviar">Enviar Proposta</button>
@@ -520,14 +520,16 @@ try {
                 } else {
                     const div = document.createElement('div');
                     div.className = `proposta-status proposta-${status}`;
-                    div.innerHTML = status === 'aceita' ? '<i class="fas fa-check"></i> Aceita' : '<i class="fas fa-times"></i> Recusada';
+                    div.innerHTML = status === 'aceita' ? '<i class="fas fa-check"></i> Aceita'
+                        : (status === 'cancelada' ? '<i class="fas fa-redo"></i> Substituída por outra proposta' : '<i class="fas fa-times"></i> Recusada');
                     container.appendChild(div);
                 }
             } else {
                 // Transportador
                 const div = document.createElement('div');
                 div.className = `proposta-status proposta-${status}`;
-                div.textContent = status === 'aceita' ? 'Aceita pelo cliente' : (status === 'recusada' ? 'Recusada' : 'Aguardando...');
+                div.textContent = status === 'aceita' ? 'Aceita pelo cliente'
+                    : (status === 'recusada' ? 'Recusada' : (status === 'cancelada' ? 'Substituída pela proposta nova' : 'Aguardando...'));
                 container.appendChild(div);
             }
         }

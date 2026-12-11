@@ -115,3 +115,24 @@
         font-size: 1.2rem;
     }
 }
+
+/* Contato do comprador/vendedor (só com a entrega em aberto) */
+.contato-linha { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 12px 14px; background: #f6faf6; border-radius: 10px; }
+.contato-nome { color: #333; }
+.contato-botoes { display: flex; gap: 8px; }
+.contato-btn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 14px; border-radius: 8px; font-weight: 600; text-decoration: none; color: #fff; min-height: 44px; }
+.contato-btn.ligar { background: #1976D2; }
+.contato-btn.whats { background: #25D366; }
+.form-acao { margin: 0; display: inline-flex; }
+.cta-button.btn-coletar { background: #FF9800; }
+.cta-button.btn-concluir { background: #2196F3; }
+
+@media (max-width: 600px) {
+    .entrega-detalhes { margin-top: 16px; }
+    .entrega-info-destacada { padding: 18px 14px; }
+    .entrega-info-actions { flex-direction: column; align-items: stretch; }
+    .entrega-info-actions .cta-button, .form-acao, .form-acao .cta-button { width: 100%; justify-content: center; }
+    .btn-voltar { margin-left: 0; }
+    .contato-botoes { width: 100%; }
+    .contato-btn { flex: 1; justify-content: center; }
+}

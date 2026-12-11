@@ -1287,3 +1287,20 @@ th:last-child {
         width: 100%;
     }
 }
+
+/* "Coletei a carga" (form POST dentro da linha de ações) */
+.form-inline-acao { display: inline; margin: 0; }
+.entrega-link-btn.coletar { background: #FF9800; color: #fff; border: 0; cursor: pointer; font-family: inherit; }
+.entrega-link-btn.coletar:hover { background: #F57C00; }
+
+/* Celular: atalhos do painel em 2 colunas, mais baixos (a lista de entregas aparece sem rolar tanto) */
+@media (max-width: 768px) {
+    .info-cards { display: grid !important; grid-template-columns: 1fr 1fr; gap: 10px; flex-direction: initial; }
+    .info-cards a { padding: 12px 8px !important; width: auto !important; margin: 0 !important; }
+    .info-cards a .card { padding: 0 !important; margin: 0 !important; }
+    .info-cards a i { font-size: 1.3rem !important; }
+    .info-cards a h3 { font-size: 0.85rem !important; margin: 6px 0 2px !important; }
+    .info-cards a p { font-size: 1.1rem !important; margin: 0 !important; }
+    .info-cards a:hover { transform: none; }
+    .info-cards a:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}

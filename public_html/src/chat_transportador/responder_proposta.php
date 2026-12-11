@@ -108,7 +108,7 @@ try {
         $valor_total = round((float)$row['pedido_preco'] * (int)$row['pedido_quantidade'] + (float)$row['valor_frete'], 2);
         $sql_pm = "UPDATE propostas
                    SET transportador_id = :tid, valor_frete = :frete, valor_total = :total,
-                       data_entrega_estimada = :data_prevista, frete_resolvido = 1, data_atualizacao = NOW()
+                       data_entrega_estimada = :data_prevista, frete_resolvido = 1, status_entrega = 'aceita', data_atualizacao = NOW()
                    WHERE ID = :pid";
         $stmt_pm = $conn->prepare($sql_pm);
         $stmt_pm->bindValue(':tid', $transportador_sistema_id, $transportador_sistema_id === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
@@ -177,9 +177,10 @@ try {
         $vendedor_para_entrega = !empty($v['id']) ? (int)$v['id'] : null;
 
         // Criar entrega
-        $sql_ent = "INSERT INTO entregas (produto_id, transportador_id, endereco_origem, endereco_destino, status, data_solicitacao, valor_frete, vendedor_id, comprador_id, data_aceitacao, observacoes, status_detalhado) VALUES (:produto_id, :transportador_id, :end_origem, :end_destino, 'pendente', NOW(), :valor_frete, :vendedor_id, :comprador_id, NOW(), :observacoes, 'aguardando_entrega')";
+        $sql_ent = "INSERT INTO entregas (produto_id, proposta_id, transportador_id, endereco_origem, endereco_destino, status, data_solicitacao, valor_frete, vendedor_id, comprador_id, data_aceitacao, observacoes, status_detalhado) VALUES (:produto_id, :proposta_id, :transportador_id, :end_origem, :end_destino, 'pendente', NOW(), :valor_frete, :vendedor_id, :comprador_id, NOW(), :observacoes, 'aguardando_entrega')";
         $st_ent = $conn->prepare($sql_ent);
         $st_ent->bindParam(':produto_id', $row['proposta_produto_id'], PDO::PARAM_INT);
+        $st_ent->bindValue(':proposta_id', (int)$row['proposta_id'], PDO::PARAM_INT);
         // Usar o id da tabela transportadores para a entrega
         if ($transportador_sistema_id !== null) {
             $st_ent->bindValue(':transportador_id', $transportador_sistema_id, PDO::PARAM_INT);

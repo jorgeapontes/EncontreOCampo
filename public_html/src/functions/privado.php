@@ -28,6 +28,10 @@ if (!defined('PASTA_PRIVADA')) {
     // do alcance do navegador; o admin vê pelo src/admin/ver_documento.php.
     define('PASTA_DOCUMENTOS', PASTA_PRIVADA . '/documentos');
 
+    // Foto e assinatura de quem recebeu uma entrega (dado pessoal): também fora do
+    // alcance do navegador; vistas pelo src/ver_comprovante.php.
+    define('PASTA_COMPROVANTES', PASTA_PRIVADA . '/comprovantes');
+
     // Bloqueio de IP e sessões encerradas pelo master (aba Segurança)
     require_once __DIR__ . '/seguranca_functions.php';
 
@@ -64,6 +68,27 @@ if (!function_exists('documentoCaminhoFisico')) {
             return null;
         }
         foreach ([PASTA_DOCUMENTOS, dirname(__DIR__, 2) . '/uploads/documentos'] as $pasta) {
+            if (is_file($pasta . '/' . $nome)) {
+                return $pasta . '/' . $nome;
+            }
+        }
+        return null;
+    }
+}
+
+if (!function_exists('comprovanteCaminhoFisico')) {
+    /**
+     * Arquivo no disco da foto/assinatura de uma entrega, a partir do nome gravado em
+     * entregas.foto_comprovante / assinatura_comprovante. Só o nome do arquivo é usado,
+     * então nenhum valor do banco aponta para fora das pastas. Procura também na pasta
+     * pública antiga (uploads/entregas), de antes da mudança.
+     */
+    function comprovanteCaminhoFisico(?string $nomeBanco): ?string {
+        $nome = basename(str_replace('\\', '/', (string) $nomeBanco));
+        if ($nome === '' || $nome === '.' || $nome === '..' || !preg_match('/^[A-Za-z0-9_.-]+$/', $nome)) {
+            return null;
+        }
+        foreach ([PASTA_COMPROVANTES, dirname(__DIR__, 2) . '/uploads/entregas'] as $pasta) {
             if (is_file($pasta . '/' . $nome)) {
                 return $pasta . '/' . $nome;
             }

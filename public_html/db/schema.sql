@@ -241,6 +241,7 @@ CREATE TABLE `cron_execucoes` (
 CREATE TABLE `entregas` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `produto_id` int(11) NOT NULL,
+  `proposta_id` int(11) DEFAULT NULL COMMENT 'Pedido (propostas.ID) desta entrega',
   `transportador_id` int(11) NOT NULL,
   `endereco_origem` varchar(500) NOT NULL,
   `endereco_destino` varchar(500) NOT NULL,
@@ -262,6 +263,7 @@ CREATE TABLE `entregas` (
   KEY `vendedor_id` (`vendedor_id`),
   KEY `comprador_id` (`comprador_id`),
   KEY `idx_entrega_unique` (`produto_id`,`transportador_id`,`comprador_id`,`vendedor_id`),
+  KEY `idx_proposta` (`proposta_id`),
   CONSTRAINT `entregas_ibfk_1` FOREIGN KEY (`produto_id`) REFERENCES `produtos` (`id`) ON DELETE CASCADE,
   CONSTRAINT `entregas_ibfk_2` FOREIGN KEY (`transportador_id`) REFERENCES `transportadores` (`id`) ON DELETE CASCADE,
   CONSTRAINT `entregas_ibfk_3` FOREIGN KEY (`vendedor_id`) REFERENCES `vendedores` (`id`) ON DELETE SET NULL,

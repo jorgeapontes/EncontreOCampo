@@ -817,3 +817,10 @@ th:last-child {
 /* Links dentro do aviso de lista vazia */
 .empty-state a { color: var(--dark-color); font-weight: 600; text-decoration: none; }
 .empty-state a:hover { text-decoration: underline; }
+
+/* Situação da entrega feita por transportador */
+.selo-entrega { display: inline-flex; align-items: center; gap: 6px; margin: 8px 0 4px; padding: 5px 10px; border-radius: 6px; font-size: 0.85rem; font-weight: 600; }
+.selo-entrega-procurando { background: #fff8e1; color: #7a5b00; }
+.selo-entrega-aceita { background: #e3f2fd; color: #0d47a1; }
+.selo-entrega-transporte { background: #fff3e0; color: #e65100; }
+.selo-entrega-entregue { background: #e8f5e9; color: #1b5e20; }

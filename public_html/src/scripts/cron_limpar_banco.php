@@ -517,8 +517,13 @@ try {
     $quarentenaHoje = PASTA_PRIVADA . '/quarentena_uploads/' . date('Y-m-d');
     $movidas = 0;
     $bytesMovidos = 0;
+    $pastasSobras = [];
     foreach (SOBRAS_PASTAS as $pastaRelativa) {
-        $pasta = "$raizUploads/$pastaRelativa";
+        $pastasSobras[$pastaRelativa] = "$raizUploads/$pastaRelativa";
+    }
+    // Comprovantes de entrega ficam na pasta privada
+    $pastasSobras['privado/comprovantes'] = PASTA_COMPROVANTES;
+    foreach ($pastasSobras as $pastaRelativa => $pasta) {
         if (!is_dir($pasta)) {
             continue;
         }

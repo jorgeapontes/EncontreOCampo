@@ -167,6 +167,7 @@ if (!$is_pendente && $transportador_id) {
 </head>
 <body>
     <?php $active_nav = 'painel'; require __DIR__ . '/includes/navbar.php'; ?>
+    <?php echo flashMostrar(); ?>
     <div class="main-content">
         <section class="header">
             <center>
@@ -288,9 +289,14 @@ if (!$is_pendente && $transportador_id) {
                                     <td>
                                         <div class="actions-inline">
                                             <a href="entrega_detalhes?id=<?php echo $entrega['id']; ?>" class="entrega-link-btn neutral">Ver Detalhes</a>
-                                            <?php if ($entrega['status'] == 'pendente' || $entrega['status'] == 'em_transporte'): ?>
-                                                <a href="concluir_entrega?id=<?php echo $entrega['id']; ?>" class="entrega-link-btn primary">Concluir Entrega</a>
-                                            <?php endif; ?>
+                                            <?php if ($entrega['status'] == 'pendente'): ?>
+                                    <form method="POST" action="coletar_entrega" class="form-inline-acao">
+                                        <input type="hidden" name="entrega_id" value="<?php echo (int)$entrega['id']; ?>">
+                                        <button type="submit" class="entrega-link-btn coletar">Coletei a carga</button>
+                                    </form>
+                                <?php elseif ($entrega['status'] == 'em_transporte'): ?>
+                                    <a href="concluir_entrega?id=<?php echo $entrega['id']; ?>" class="entrega-link-btn primary">Concluir Entrega</a>
+                                <?php endif; ?>
                                         </div>
                                     </td>
                                 </tr>
@@ -363,9 +369,14 @@ if (!$is_pendente && $transportador_id) {
                                 
                                 <div class="card-entrega-actions">
                                     <a href="entrega_detalhes?id=<?php echo $entrega['id']; ?>" class="entrega-link-btn card neutral">Ver Detalhes</a>
-                                    <?php if ($entrega['status'] == 'pendente' || $entrega['status'] == 'em_transporte'): ?>
-                                        <a href="concluir_entrega?id=<?php echo $entrega['id']; ?>" class="entrega-link-btn card primary">Concluir Entrega</a>
-                                    <?php endif; ?>
+                                    <?php if ($entrega['status'] == 'pendente'): ?>
+                                    <form method="POST" action="coletar_entrega" class="form-inline-acao">
+                                        <input type="hidden" name="entrega_id" value="<?php echo (int)$entrega['id']; ?>">
+                                        <button type="submit" class="entrega-link-btn card coletar">Coletei a carga</button>
+                                    </form>
+                                <?php elseif ($entrega['status'] == 'em_transporte'): ?>
+                                    <a href="concluir_entrega?id=<?php echo $entrega['id']; ?>" class="entrega-link-btn card primary">Concluir Entrega</a>
+                                <?php endif; ?>
                                 </div>
                             </div>
                             <?php endforeach; ?>

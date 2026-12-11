@@ -30,29 +30,34 @@ $id = isset($_GET['id']) ? intval($_GET['id']) : 0;
 $entrega = null;
 if ($id > 0 && $transportador_id) {
         $sql = "SELECT e.*, p.nome AS produto_nome,
-                                     v.nome_comercial AS vendedor_nome, v.usuario_id AS vendedor_usuario_id,
-                                     v.cep AS vendedor_cep, v.rua AS vendedor_rua, v.numero AS vendedor_numero, v.cidade AS vendedor_cidade, v.estado AS vendedor_estado,
-                                     c.nome_comercial AS comprador_nome, c.usuario_id AS comprador_usuario_id,
-                                     (
-                                             SELECT prop.data_entrega_estimada
-                                             FROM propostas prop
-                                             WHERE prop.produto_id = e.produto_id
-                                                 AND prop.comprador_id = e.comprador_id
-                                                 AND prop.vendedor_id = e.vendedor_id
-                                             ORDER BY prop.data_inicio DESC
-                                             LIMIT 1
-                                     ) AS data_entrega_estimada
-                        FROM entregas e
-                        INNER JOIN produtos p ON e.produto_id = p.id
-                        INNER JOIN vendedores v ON p.vendedor_id = v.id
-                        LEFT JOIN compradores c ON e.comprador_id = c.usuario_id
-                        WHERE e.id = :id AND e.transportador_id = :transportador_id LIMIT 1";
+                       v.nome_comercial AS vendedor_nome, v.usuario_id AS vendedor_usuario_id, v.telefone1 AS vendedor_telefone,
+                       v.cep AS vendedor_cep, v.rua AS vendedor_rua, v.numero AS vendedor_numero, v.cidade AS vendedor_cidade, v.estado AS vendedor_estado,
+                       c.nome_comercial AS comprador_nome, c.usuario_id AS comprador_usuario_id, c.telefone1 AS comprador_telefone,
+                       uc.nome AS comprador_nome_usuario, uv.nome AS vendedor_nome_usuario,
+                       prop.data_entrega_estimada, prop.quantidade_proposta
+                FROM entregas e
+                INNER JOIN produtos p ON e.produto_id = p.id
+                INNER JOIN vendedores v ON v.id = COALESCE(e.vendedor_id, p.vendedor_id)
+                LEFT JOIN usuarios uv ON uv.id = v.usuario_id
+                LEFT JOIN compradores c ON e.comprador_id = c.usuario_id
+                LEFT JOIN usuarios uc ON uc.id = c.usuario_id
+                LEFT JOIN propostas prop ON prop.ID = e.proposta_id
+                WHERE e.id = :id AND e.transportador_id = :transportador_id LIMIT 1";
     $stmt = $db->prepare($sql);
     $stmt->bindParam(':id', $id, PDO::PARAM_INT);
     $stmt->bindParam(':transportador_id', $transportador_id, PDO::PARAM_INT);
     $stmt->execute();
     $entrega = $stmt->fetch(PDO::FETCH_ASSOC);
 }
+
+// Telefone em link: tel: para ligar e wa.me para o WhatsApp (DDI 55 quando falta)
+function linksTelefone(?string $telefone): ?array {
+    $digitos = preg_replace('/\D/', '', (string)$telefone);
+    if (strlen($digitos) < 10) return null;
+    $whats = (strlen($digitos) <= 11) ? '55' . $digitos : $digitos;
+    return ['tel' => 'tel:+' . $whats, 'whats' => 'https://wa.me/' . $whats];
+}
+$rotulos_status = ['pendente' => 'Aguardando coleta', 'em_transporte' => 'Em transporte', 'entregue' => 'Entregue', 'cancelada' => 'Cancelada'];
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -65,9 +70,13 @@ if ($id > 0 && $transportador_id) {
     <link rel="stylesheet" href="../css/transportador/entrega_detalhes.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="shortcut icon" href="../../img/logo-nova-128.png" type="image/x-icon">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&family=Zalando+Sans+SemiExpanded:wght@600;700&display=swap" rel="stylesheet">
 </head>
 <body>
-    <?php $active_nav = ''; require __DIR__ . '/includes/navbar.php'; ?>
+    <?php $active_nav = 'entregas'; require __DIR__ . '/includes/navbar.php'; ?>
+    <?php echo flashMostrar(); ?>
     <main class="main-content">
         <?php if ($entrega): ?>
         <section class="entrega-detalhes">
@@ -76,12 +85,12 @@ if ($id > 0 && $transportador_id) {
                     <div class="entrega-info entrega-info-destacada">
                 <div class="entrega-info-header">
                     <h2>Entrega #<?php echo $entrega['id']; ?></h2>
-                        <span class="status <?php echo $entrega['status']; ?>">Status: <?php echo ucfirst($entrega['status']); ?></span>
+                        <span class="status <?php echo htmlspecialchars($entrega['status']); ?>"><?php echo htmlspecialchars($rotulos_status[$entrega['status']] ?? ucfirst($entrega['status'])); ?></span>
                     </div>
                 <div class="entrega-info-grid">
                         <?php
                             // preparar variáveis reutilizáveis
-                            $produto_link = '../visualizar_anuncio.php?anuncio_id=' . intval($entrega['produto_id']);
+                            $produto_link = '../visualizar_anuncio?anuncio_id=' . intval($entrega['produto_id']);
                             $origem_full = '';
                             if (!empty(trim($entrega['endereco_origem'] ?? ''))) {
                                 $origem_full = $entrega['endereco_origem'];
@@ -93,7 +102,12 @@ if ($id > 0 && $transportador_id) {
                                     . (!empty($entrega['vendedor_cep'] ?? '') ? ' - CEP: ' . $entrega['vendedor_cep'] : '');
                             }
                             $destino_full = $entrega['endereco_destino'] ?? '';
-                            $data_limite = !empty($entrega['data_entrega_estimada']) ? $entrega['data_entrega_estimada'] : ($entrega['data_solicitacao'] ?? null);
+                            // Data combinada com o comprador (no pedido). Entregas antigas, sem o pedido ligado, ficam sem data.
+                            $data_limite = $entrega['data_entrega_estimada'] ?? null;
+                            $em_aberto = in_array($entrega['status'], ['pendente', 'em_transporte'], true);
+                            // Telefones só enquanto a entrega está em aberto (LGPD: só o necessário)
+                            $tel_comprador = $em_aberto ? linksTelefone($entrega['comprador_telefone'] ?? null) : null;
+                            $tel_vendedor = $em_aberto ? linksTelefone($entrega['vendedor_telefone'] ?? null) : null;
                         ?>
 
                         <!-- Primeira linha: Comprador e Vendedor -->
@@ -117,16 +131,37 @@ if ($id > 0 && $transportador_id) {
                         <div class="entrega-info-item full-row"><span class="label">Destino:</span> <span><?php echo htmlspecialchars($destino_full ?: '—'); ?></span></div>
 
                         <!-- Última linha: Produto clicável (ocupar largura) -->
-                        <div class="entrega-info-item full-row"><span class="label">Produto:</span> <span><a href="<?php echo $produto_link; ?>"><?php echo htmlspecialchars($entrega['produto_nome']); ?></a></span></div>
+                        <div class="entrega-info-item full-row"><span class="label">Produto:</span> <span><a href="<?php echo $produto_link; ?>"><?php echo htmlspecialchars($entrega['produto_nome']); ?></a><?php if (!empty($entrega['quantidade_proposta'])): ?> &bull; Quantidade: <?php echo (int)$entrega['quantidade_proposta']; ?><?php endif; ?></span></div>
                 </div>
                     <?php
                         $origem = $origem_full;
                         $destino = $entrega['endereco_destino'] ?? '';
                         $google_maps_url = 'https://www.google.com/maps/dir/?api=1&origin=' . urlencode($origem) . '&destination=' . urlencode($destino) . '&travelmode=driving';
                     ?>
+                    <?php foreach ([['Comprador', $entrega['comprador_nome'] ?: ($entrega['comprador_nome_usuario'] ?? ''), $tel_comprador], ['Vendedor', $entrega['vendedor_nome'] ?: ($entrega['vendedor_nome_usuario'] ?? ''), $tel_vendedor]] as [$papel, $nome_contato, $tel]): ?>
+                        <?php if ($tel): ?>
+                        <div class="contato-linha">
+                            <span class="contato-nome"><?php echo $papel; ?>: <strong><?php echo htmlspecialchars($nome_contato); ?></strong></span>
+                            <div class="contato-botoes">
+                                <a href="<?php echo htmlspecialchars($tel['tel']); ?>" class="contato-btn ligar"><i class="fas fa-phone"></i> Ligar</a>
+                                <a href="<?php echo htmlspecialchars($tel['whats']); ?>" class="contato-btn whats" target="_blank" rel="noopener"><i class="fab fa-whatsapp"></i> WhatsApp</a>
+                            </div>
+                        </div>
+                        <?php endif; ?>
+                    <?php endforeach; ?>
+
                     <div class="entrega-info-actions">
-                        <a href="<?php echo $google_maps_url; ?>" class="cta-button" target="_blank"><i class="fas fa-route"></i> Ver rota</a>
-                        <a href="#" class="cta-button btn-voltar" onclick="window.history.back();return false;"><i class="fas fa-arrow-left"></i> Voltar</a>
+                        <?php if ($entrega['status'] === 'pendente'): ?>
+                            <form method="POST" action="coletar_entrega" class="form-acao">
+                                <input type="hidden" name="entrega_id" value="<?php echo (int)$entrega['id']; ?>">
+                                <input type="hidden" name="voltar" value="detalhes">
+                                <button type="submit" class="cta-button btn-coletar"><i class="fas fa-box"></i> Coletei a carga</button>
+                            </form>
+                        <?php elseif ($entrega['status'] === 'em_transporte'): ?>
+                            <a href="concluir_entrega?id=<?php echo (int)$entrega['id']; ?>" class="cta-button btn-concluir"><i class="fas fa-check"></i> Concluir entrega</a>
+                        <?php endif; ?>
+                        <a href="<?php echo htmlspecialchars($google_maps_url); ?>" class="cta-button" target="_blank" rel="noopener"><i class="fas fa-route"></i> Ver rota</a>
+                        <a href="entregas" class="cta-button btn-voltar"><i class="fas fa-arrow-left"></i> Voltar</a>
                     </div>
                     </div>
                 </div>

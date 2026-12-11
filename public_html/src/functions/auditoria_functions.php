@@ -22,6 +22,7 @@ const AUDITORIA_ACOES = [
         'cadastro_rejeitado'   => 'Cadastro rejeitado',
         'usuario_status'       => 'Usuário ativado/desativado',
         'documento_visto'      => 'Documento de identidade visualizado',
+        'comprovante_visto'    => 'Comprovante de entrega visualizado',
         'usuario_visualizado'  => 'Dados cadastrais vistos pelo admin',
         'conta_excluida'       => 'Conta excluída pelo usuário',
         'email_alterado'       => 'E-mail da conta alterado',

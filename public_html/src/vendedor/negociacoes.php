@@ -360,6 +360,16 @@ try {
                                         <div><strong>Valor</strong><div>R$ <?php echo number_format($p['valor_total'], 2, ',', '.'); ?></div></div>
                                     </div>
 
+                                    <?php if (($p['opcao_frete'] ?? '') === 'entregador'):
+                                        $selos_entrega = [
+                                            'entregue'   => ['entregue', 'fa-check-circle', 'Entregue'],
+                                            'transporte' => ['transporte', 'fa-truck', 'Em transporte'],
+                                            'aceita'     => ['aceita', 'fa-box', 'Transportador escolhido, aguardando coleta'],
+                                        ];
+                                        $selo = $selos_entrega[$p['status_entrega'] ?? ''] ?? ['procurando', 'fa-search', 'Aguardando transportador'];
+                                    ?>
+                                        <div class="selo-entrega selo-entrega-<?php echo $selo[0]; ?>"><i class="fas <?php echo $selo[1]; ?>"></i> Entrega: <?php echo $selo[2]; ?></div>
+                                    <?php endif; ?>
                                     <div class="card-actions">
                                         <?php if (empty($p['confirmado'])): ?>
                                             <div class="confirm-block">

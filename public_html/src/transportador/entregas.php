@@ -59,16 +59,9 @@ try {
 </head>
 <body>
     <?php $active_nav = 'entregas'; require __DIR__ . '/includes/navbar.php'; ?>
+    <?php echo flashMostrar(); ?>
     <br>
     <div class="main-content">
-        <section class="header">
-            <center>
-                <h1>Bem-vindo(a), <?php echo htmlspecialchars($transportador_nome_comercial); ?>!</h1>
-                <?php if ($is_pendente): ?>
-                    <p class="subtitulo">(Cadastro aguardando aprovação)</p>
-                <?php endif; ?>
-            </center>
-        </section>
 
         <?php if ($is_pendente): ?>
             <div class="aviso-status">
@@ -177,9 +170,14 @@ try {
                                 <td>
                                     <div class="actions-inline">
                                         <a href="entrega_detalhes?id=<?php echo $entrega['id']; ?>" class="entrega-link-btn neutral">Ver Detalhes</a>
-                                        <?php if ($entrega['status'] == 'pendente' || $entrega['status'] == 'em_transporte'): ?>
-                                            <a href="concluir_entrega?id=<?php echo $entrega['id']; ?>" class="entrega-link-btn primary">Concluir Entrega</a>
-                                        <?php endif; ?>
+                                        <?php if ($entrega['status'] == 'pendente'): ?>
+                                    <form method="POST" action="coletar_entrega" class="form-inline-acao">
+                                        <input type="hidden" name="entrega_id" value="<?php echo (int)$entrega['id']; ?>">
+                                        <button type="submit" class="entrega-link-btn coletar">Coletei a carga</button>
+                                    </form>
+                                <?php elseif ($entrega['status'] == 'em_transporte'): ?>
+                                    <a href="concluir_entrega?id=<?php echo $entrega['id']; ?>" class="entrega-link-btn primary">Concluir Entrega</a>
+                                <?php endif; ?>
                                     </div>
                                 </td>
                             </tr>
@@ -239,7 +237,7 @@ try {
                                     <span class="card-info-value">R$ <?php echo number_format($entrega['valor_frete'], 2, ',', '.'); ?></span>
                                 </div>
                                 <div class="card-info-item">
-                                    <span class="card-info-label">Entrega</span>
+                                    <span class="card-info-label">Coleta</span>
                                     <span class="card-info-value small"><?php echo htmlspecialchars(mb_substr($origem_full, 0, 40)) . (mb_strlen($origem_full) > 40 ? '...' : ''); ?></span>
                                 </div>
                                 <div class="card-info-item">
@@ -252,7 +250,12 @@ try {
                             </div>
                             <div class="card-entrega-actions">
                                 <a href="entrega_detalhes?id=<?php echo $entrega['id']; ?>" class="entrega-link-btn card neutral">Ver Detalhes</a>
-                                <?php if ($entrega['status'] == 'pendente' || $entrega['status'] == 'em_transporte'): ?>
+                                <?php if ($entrega['status'] == 'pendente'): ?>
+                                    <form method="POST" action="coletar_entrega" class="form-inline-acao">
+                                        <input type="hidden" name="entrega_id" value="<?php echo (int)$entrega['id']; ?>">
+                                        <button type="submit" class="entrega-link-btn card coletar">Coletei a carga</button>
+                                    </form>
+                                <?php elseif ($entrega['status'] == 'em_transporte'): ?>
                                     <a href="concluir_entrega?id=<?php echo $entrega['id']; ?>" class="entrega-link-btn card primary">Concluir Entrega</a>
                                 <?php endif; ?>
                             </div>

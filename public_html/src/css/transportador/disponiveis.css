@@ -316,13 +316,13 @@
     }
 
     .acordo-card > .acordo-img-wrap {
-        height: 220px !important;
+        height: 110px !important;
         margin-bottom: 8px !important;
     }
 
     /* Ajuste para a imagem dentro do card */
     .acordo-card img {
-        height: 220px !important;
+        height: 110px !important;
         object-fit: cover !important;
         border-radius: 6px !important;
     }
@@ -425,3 +425,9 @@
 .estado-option input { margin-right:6px; }
 .remove-filtro { color: var(--accent-color); font-size:0.92rem; text-decoration:none; }
 @media (max-width:600px) { .dropdown-content { left:0; right:0; min-width:auto; } .filtro-form{flex-direction:column;} }
+
+/* Celular: foto menor, para caber mais de um pedido na tela */
+@media (max-width: 600px) {
+    .acordo-img-wrap, .acordo-img { height: 110px; }
+    .acordo-card .acordo-info a { overflow-wrap: break-word; word-break: normal; }
+}

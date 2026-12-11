@@ -287,8 +287,8 @@ try {
                                 </td>
                                 <td>
                                     <?php if (!empty($c['foto_comprovante'])): ?>
-                                        <a class="preview-link" href="../../uploads/entregas/<?php echo htmlspecialchars($c['foto_comprovante']); ?>" target="_blank" rel="noopener noreferrer" title="Foto do comprovante">
-                                            <img class="thumb" src="../../uploads/entregas/<?php echo htmlspecialchars($c['foto_comprovante']); ?>" alt="Comprovante">
+                                        <a class="preview-link" href="../ver_comprovante?entrega_id=<?php echo (int)$c['id']; ?>&amp;tipo=foto" target="_blank" rel="noopener noreferrer" title="Foto do comprovante">
+                                            <img class="thumb" src="../ver_comprovante?entrega_id=<?php echo (int)$c['id']; ?>&amp;tipo=foto&amp;mini=1" alt="Comprovante" loading="lazy">
                                         </a>
                                     <?php else: ?>
                                         -
@@ -296,8 +296,8 @@ try {
                                 </td>
                                 <td>
                                     <?php if (!empty($c['assinatura_comprovante'])): ?>
-                                        <a class="preview-link" href="../../uploads/entregas/<?php echo htmlspecialchars($c['assinatura_comprovante']); ?>" target="_blank" rel="noopener noreferrer" title="Assinatura do recebedor">
-                                            <img class="thumb" src="../../uploads/entregas/<?php echo htmlspecialchars($c['assinatura_comprovante']); ?>" alt="Assinatura">
+                                        <a class="preview-link" href="../ver_comprovante?entrega_id=<?php echo (int)$c['id']; ?>&amp;tipo=assinatura" target="_blank" rel="noopener noreferrer" title="Assinatura do recebedor">
+                                            <img class="thumb" src="../ver_comprovante?entrega_id=<?php echo (int)$c['id']; ?>&amp;tipo=assinatura&amp;mini=1" alt="Assinatura" loading="lazy">
                                         </a>
                                     <?php else: ?>
                                         -

@@ -59,6 +59,7 @@ try {
 </head>
 <body>
     <?php $active_nav = ''; require __DIR__ . '/includes/navbar.php'; ?>
+    <?php echo flashMostrar(); ?>
     <br>
     <div class="main-content">
         <section class="header">
@@ -137,14 +138,14 @@ try {
                             
                             // Comprovante
                             if (!empty($e['foto_comprovante'])) {
-                                echo '<td><a href="../../uploads/entregas/' . htmlspecialchars($e['foto_comprovante']) . '" target="_blank" class="hist-link">Ver Foto</a></td>';
+                                echo '<td><a href="../ver_comprovante?entrega_id=' . (int)$e['id'] . '&amp;tipo=foto" target="_blank" class="hist-link">Ver Foto</a></td>';
                             } else {
                                 echo '<td>-</td>';
                             }
 
                             // Assinatura
                             if (!empty($e['assinatura_comprovante'])) {
-                                echo '<td><a href="../../uploads/entregas/' . htmlspecialchars($e['assinatura_comprovante']) . '" target="_blank" class="hist-link">Ver Assinatura</a></td>';
+                                echo '<td><a href="../ver_comprovante?entrega_id=' . (int)$e['id'] . '&amp;tipo=assinatura" target="_blank" class="hist-link">Ver Assinatura</a></td>';
                             } else {
                                 echo '<td>-</td>';
                             }
@@ -200,12 +201,12 @@ try {
                             
                             echo '<div class="card-info-item">';
                             echo '<span class="card-info-label">Origem</span>';
-                            echo '<span class="card-info-value small">' . htmlspecialchars(substr($origem_full, 0, 25)) . (strlen($origem_full) > 25 ? '...' : '') . '</span>';
+                            echo '<span class="card-info-value small">' . htmlspecialchars(mb_substr($origem_full, 0, 25)) . (mb_strlen($origem_full) > 25 ? '...' : '') . '</span>';
                             echo '</div>';
                             
                             echo '<div class="card-info-item">';
                             echo '<span class="card-info-label">Destino</span>';
-                            echo '<span class="card-info-value small">' . htmlspecialchars(substr($destino_full, 0, 25)) . (strlen($destino_full) > 25 ? '...' : '') . '</span>';
+                            echo '<span class="card-info-value small">' . htmlspecialchars(mb_substr($destino_full, 0, 25)) . (mb_strlen($destino_full) > 25 ? '...' : '') . '</span>';
                             echo '</div>';
                             echo '</div>';
                             
@@ -213,14 +214,14 @@ try {
                             
                             // Botão para ver foto do comprovante
                             if (!empty($e['foto_comprovante'])) {
-                                echo '<a href="../../uploads/entregas/' . htmlspecialchars($e['foto_comprovante']) . '" target="_blank" class="hist-doc-btn foto">';
+                                echo '<a href="../ver_comprovante?entrega_id=' . (int)$e['id'] . '&amp;tipo=foto" target="_blank" class="hist-doc-btn foto">';
                                 echo '<i class="fas fa-camera hist-doc-icon"></i>Foto';
                                 echo '</a>';
                             }
 
                             // Botão para ver assinatura
                             if (!empty($e['assinatura_comprovante'])) {
-                                echo '<a href="../../uploads/entregas/' . htmlspecialchars($e['assinatura_comprovante']) . '" target="_blank" class="hist-doc-btn assinatura">';
+                                echo '<a href="../ver_comprovante?entrega_id=' . (int)$e['id'] . '&amp;tipo=assinatura" target="_blank" class="hist-doc-btn assinatura">';
                                 echo '<i class="fas fa-signature hist-doc-icon"></i>Assinatura';
                                 echo '</a>';
                             }

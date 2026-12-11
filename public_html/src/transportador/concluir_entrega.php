@@ -88,23 +88,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (empty($erro)) {
         try {
-            // 1. Processar Foto
-            $nome_foto = "entrega_" . $entrega_id . "_" . time() . "." . $ext;
-            $caminho_foto = "../../uploads/entregas/" . $nome_foto;
-
-            if (!is_dir("../../uploads/entregas/")) {
-                mkdir("../../uploads/entregas/", 0777, true);
+            // Foto e assinatura de quem recebeu ficam na pasta privada (LGPD), com nome
+            // aleatório; quem pode ver abre pelo src/ver_comprovante.php
+            if (!is_dir(PASTA_COMPROVANTES)) {
+                @mkdir(PASTA_COMPROVANTES, 0750, true);
+                @file_put_contents(PASTA_COMPROVANTES . '/.htaccess', "Require all denied\n");
             }
+            $sufixo = $entrega_id . '_' . bin2hex(random_bytes(12));
+            $nome_assinatura = 'assinatura_' . $sufixo . '.png';
+            $caminho_assinatura = PASTA_COMPROVANTES . '/' . $nome_assinatura;
 
-            // 2. Assinatura (já conferida acima como PNG)
-            $nome_assinatura = "assinatura_" . $entrega_id . "_" . time() . ".png";
-            $caminho_assinatura = "../../uploads/entregas/" . $nome_assinatura;
-
-            // Guarda já reduzida em WebP (functions/imagem_functions.php)
-            $caminho_foto = salvarImagemOtimizada($foto['tmp_name'], "../../uploads/entregas/entrega_" . $entrega_id . "_" . time());
-            if ($caminho_foto) {
+            // Foto guardada já reduzida em WebP (functions/imagem_functions.php)
+            $caminho_foto = salvarImagemOtimizada($foto['tmp_name'], PASTA_COMPROVANTES . '/entrega_' . $sufixo);
+            if ($caminho_foto && file_put_contents($caminho_assinatura, $data_assinatura) !== false) {
                 $nome_foto = basename($caminho_foto);
-                file_put_contents($caminho_assinatura, $data_assinatura);
 
                 // 3. Atualizar Banco de Dados
                 $sql_update = "UPDATE entregas 
@@ -124,8 +121,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':transportador_id' => $transportador_id
                 ]);
                 if ($stmt_up->rowCount() === 0) {
+                    @unlink($caminho_foto);
+                    @unlink($caminho_assinatura);
                     header("Location: historico?sucesso=" . urlencode("Esta entrega já estava concluída."));
                     exit();
+                }
+
+                // O pedido de origem fica como entregue (comprador e vendedor veem em "Compras"/"Vendas")
+                if (!empty($entrega['proposta_id'])) {
+                    $db->prepare("UPDATE propostas SET status_entrega = 'entregue' WHERE ID = :pid")
+                       ->execute([':pid' => $entrega['proposta_id']]);
                 }
 
                 // NOTIFICAÇÃO: Buscar informações para notificar comprador e vendedor

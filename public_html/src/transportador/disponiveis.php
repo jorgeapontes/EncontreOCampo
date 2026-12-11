@@ -160,18 +160,11 @@ if (isset($_SESSION['usuario_id'])) {
     <?php endif; ?>
 
     <?php $active_nav = ''; require __DIR__ . '/includes/navbar.php'; ?>
+    <?php echo flashMostrar(); ?>
 
     <br>
 
     <div class="main-content">
-        <section class="header">
-            <center>
-                <h1>Bem-vindo(a), <?php echo htmlspecialchars($transportador_nome_comercial); ?>!</h1>
-                <?php if ($is_pendente): ?>
-                    <p class="subtitulo">(Cadastro aguardando aprovação)</p>
-                <?php endif; ?>
-            </center>
-        </section>
 
         <?php if ($is_pendente): ?>
             <div class="aviso-status">
@@ -330,7 +323,7 @@ if (isset($_SESSION['usuario_id'])) {
                         <?php $img = $acordo['produto_imagem'] ? htmlspecialchars($acordo['produto_imagem']) : '../../img/placeholder.png'; ?>
                         <div class="acordo-img-wrap">
                             <a href="../visualizar_anuncio?anuncio_id=<?php echo intval($acordo['produto_id']); ?>">
-                                <img src="<?php echo $img; ?>" alt="<?php echo htmlspecialchars($acordo['produto_nome']); ?>" class="acordo-img">
+                                <img src="<?php echo $img; ?>" loading="lazy" alt="<?php echo htmlspecialchars($acordo['produto_nome']); ?>" class="acordo-img">
                             </a>
                         </div>
                         <div class="acordo-info">

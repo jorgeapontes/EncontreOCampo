@@ -519,7 +519,8 @@ try {
         $conn->rollBack();
     }
     error_log("Erro em processar_admin_acao: " . $e->getMessage());
-    adminToast('erro', 'Não foi possível concluir', $e->getMessage());
+    error_log('admin/processar_admin_acao: ' . $e->getMessage());
+    adminToast('erro', 'Não foi possível concluir', 'Tente novamente. Se continuar, avise o suporte técnico.');
     header('Location: dashboard');
 }
 

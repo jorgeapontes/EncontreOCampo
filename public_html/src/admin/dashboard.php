@@ -11,6 +11,23 @@ if (!isset($_SESSION['usuario_tipo']) || $_SESSION['usuario_tipo'] !== 'admin') 
     exit();
 }
 
+/**
+ * Dados do formulário de cadastro para o modal "Ver Detalhes". O JSON gravado guarda
+ * também o resumo da senha (usado só na aprovação) e campos técnicos do formulário:
+ * nada disso vai para o navegador do admin (LGPD: só o necessário).
+ */
+function adminDadosSolicitacaoParaTela(string $json): array
+{
+    $dados = json_decode($json, true);
+    if (!is_array($dados)) {
+        return [];
+    }
+    foreach (['senha', 'senha_hash', 'confirma_senha', 'csrf_token'] as $campo) {
+        unset($dados[$campo]);
+    }
+    return $dados;
+}
+
 $database = new Database();
 $conn = $database->getConnection();
 
@@ -68,7 +85,7 @@ try {
                 <div class="card">
                     <i class="fas fa-user-clock"></i>
                     <h3>Solicitações pendentes</h3>
-                    <p><?= count($solicitacoes) ?> não lidas</p>
+                    <p><?= count($solicitacoes) ?></p>
                 </div>
             </a>
             <a>
@@ -138,7 +155,7 @@ try {
                                     data-foto_rosto="<?= htmlspecialchars($s['foto_rosto'] ?? '') ?>"
                                     data-foto_frente="<?= htmlspecialchars($s['foto_documento_frente'] ?? '') ?>"
                                     data-foto_verso="<?= htmlspecialchars($s['foto_documento_verso'] ?? '') ?>"
-                                    data-json='<?= htmlspecialchars(json_encode(json_decode($s["dados_json"], true)), ENT_QUOTES) ?>'>
+                                    data-json='<?= htmlspecialchars(json_encode(adminDadosSolicitacaoParaTela((string) $s["dados_json"])), ENT_QUOTES) ?>'>
                                     Ver Detalhes
                                 </button>
                             </td>

@@ -40,7 +40,10 @@ if (!isset($active_nav)) {
                 </div>
             </a>
         </div>
-        <div class="nav-links">
+        <button type="button" class="nav-toggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="admin-nav-links">
+            <span></span><span></span><span></span>
+        </button>
+        <div class="nav-links" id="admin-nav-links">
             <?php foreach ($nav_items as $chave => $item): ?>
                 <a href="<?= $item['href'] ?>" class="nav-link<?= $active_nav === $chave ? ' active' : '' ?>"><?= $item['label'] ?></a>
             <?php endforeach; ?>
@@ -49,3 +52,17 @@ if (!isset($active_nav)) {
         </div>
     </div>
 </nav>
+<script>
+    // Celular: o menu abre e fecha pelo botão de três linhas
+    (function () {
+        var botao = document.querySelector('.navbar .nav-toggle');
+        var menu = document.getElementById('admin-nav-links');
+        if (!botao || !menu) return;
+        botao.addEventListener('click', function () {
+            var aberto = menu.classList.toggle('aberto');
+            botao.classList.toggle('aberto', aberto);
+            botao.setAttribute('aria-expanded', aberto ? 'true' : 'false');
+            botao.setAttribute('aria-label', aberto ? 'Fechar menu' : 'Abrir menu');
+        });
+    })();
+</script>

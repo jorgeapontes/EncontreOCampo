@@ -144,7 +144,8 @@ try {
         $descricao_aba = "Visualização das fotos enviadas pelos entregadores";
     }
 } catch (PDOException $e) {
-    die("Erro ao buscar comprovantes: " . $e->getMessage());
+    error_log('admin/manage_comprovantes: ' . $e->getMessage());
+    die('Não foi possível carregar os comprovantes agora. Tente novamente.');
 }
 
 ?>

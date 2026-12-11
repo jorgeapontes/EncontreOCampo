@@ -107,17 +107,55 @@
     border-bottom: none;
 }
 
+/* Botão de três linhas: só no celular */
+.navbar .nav-toggle {
+    display: none;
+    background: none;
+    border: none;
+    padding: 10px 6px;
+    cursor: pointer;
+}
+
+.navbar .nav-toggle span {
+    display: block;
+    width: 26px;
+    height: 3px;
+    margin: 5px 0;
+    background-color: #333;
+    border-radius: 2px;
+    transition: transform 0.25s ease, opacity 0.25s ease;
+}
+
+.navbar .nav-toggle.aberto span:nth-child(1) { transform: translateY(8px) rotate(45deg); }
+.navbar .nav-toggle.aberto span:nth-child(2) { opacity: 0; }
+.navbar .nav-toggle.aberto span:nth-child(3) { transform: translateY(-8px) rotate(-45deg); }
+
 @media (max-width: 768px) {
     .navbar .nav-container {
-        flex-direction: column;
-        padding: 15px 20px;
+        flex-wrap: wrap;
+        padding: 10px 16px;
     }
 
+    .navbar .nav-toggle { display: block; }
+
     .navbar .nav-links {
-        margin-top: 15px;
-        gap: 15px;
-        flex-wrap: wrap;
-        justify-content: center;
+        display: none;
+        flex-basis: 100%;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 4px;
+        padding: 10px 0 6px;
+    }
+
+    .navbar .nav-links.aberto { display: flex; }
+
+    .navbar .nav-links .nav-link {
+        padding: 12px 8px;
+        text-align: center;
+    }
+
+    .navbar .nav-links .nav-link.logout {
+        margin-top: 6px;
     }
 }
 

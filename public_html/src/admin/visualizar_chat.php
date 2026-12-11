@@ -131,7 +131,8 @@ try {
     }
     
 } catch (PDOException $e) {
-    die("Erro ao buscar conversa: " . $e->getMessage());
+    error_log('admin/visualizar_chat: ' . $e->getMessage());
+    die('Não foi possível abrir a conversa agora. Tente novamente.');
 }
 
 // Buscar TODAS as mensagens (incluindo deletadas)

@@ -262,7 +262,7 @@ try {
                                     </span>
                                 </div>
                                 <div class="conversa-data">
-                                    <?php echo date('d/m/Y H:i', strtotime($conversa['ultima_mensagem_data'])); ?>
+                                    <?php echo !empty($conversa['ultima_mensagem_data']) ? date('d/m/Y H:i', strtotime($conversa['ultima_mensagem_data'])) : 'Sem mensagens'; ?>
                                 </div>
                             </div>
                             

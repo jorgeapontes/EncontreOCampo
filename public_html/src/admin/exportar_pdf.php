@@ -71,7 +71,8 @@ try {
     $mensagens = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 } catch (PDOException $e) {
-    die("Erro no banco de dados: " . $e->getMessage());
+    error_log('admin/exportar_pdf: ' . $e->getMessage());
+    die('Não foi possível gerar o PDF agora. Tente novamente.');
 }
 
 // 3. Configuração do PDF extendendo a classe para criar Header/Footer

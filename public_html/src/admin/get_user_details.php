@@ -75,10 +75,14 @@ try {
         'detalhes' => $detalhes
     ];
     
+    require_once __DIR__ . '/../functions/auditoria_functions.php';
+    registrarAuditoria('usuario_visualizado', 'Viu os dados cadastrais de ' . auditoriaUsuario((int) $usuario['id']), 'usuario', (int) $usuario['id']);
+
     header('Content-Type: application/json');
     echo json_encode($response);
     
 } catch (PDOException $e) {
     header('Content-Type: application/json');
-    echo json_encode(['error' => 'Erro ao buscar dados: ' . $e->getMessage()]);
+    error_log('admin/get_user_details: ' . $e->getMessage());
+    echo json_encode(['error' => 'Não foi possível carregar os dados agora.']);
 }

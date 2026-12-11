@@ -72,6 +72,7 @@ try {
     }
     header('Location: todos_usuarios');
 } catch (Exception $e) {
-    adminToast('erro', 'Não foi possível alterar o status', $e->getMessage());
+    error_log('admin/alterar_status: ' . $e->getMessage());
+    adminToast('erro', 'Não foi possível alterar o status', 'Tente novamente. Se continuar, avise o suporte técnico.');
     header('Location: todos_usuarios');
 }

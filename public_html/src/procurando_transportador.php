@@ -95,11 +95,14 @@ try {
     </main>
 
     <script src="https://kit.fontawesome.com/a076d05399.js" crossorigin="anonymous"></script>
+    <script src="js/polling.js?v=1"></script>
     <script>
         // ============== SISTEMA DINÂMICO DE CONVERSAS ==============
         let conversasCache = new Map();
         let ultimaVerificacao = Math.floor(Date.now() / 1000);
         let estaVerificando = false;
+        let houveNovidade = false; // resposta da última verificação (para o EOCPolling)
+        let poller = null;
         let intervaloAtualizacao = null;
         const TEMPO_POLLING = 8000; // 8 segundos
         const abaAtiva = 'ativos'; // Pode ser dinâmico se adicionar abas
@@ -351,15 +354,18 @@ try {
 
         // Função de polling para atualizações
         function iniciarPolling() {
-            intervaloAtualizacao = setInterval(verificarAtualizacoes, TEMPO_POLLING);
+            // js/polling.js: verifica a cada TEMPO_POLLING; sem novidade vai espaçando até 1 min;
+            // com a aba escondida não pergunta nada (e verifica na hora ao voltar)
+            if (!poller) poller = EOCPolling(verificarAtualizacoes, { minimo: TEMPO_POLLING, maximo: 60000 });
+            poller.iniciar();
         }
 
         function verificarAtualizacoes() {
-            if (estaVerificando) return;
+            if (estaVerificando) return Promise.resolve(false);
             
             estaVerificando = true;
             
-            fetch(`atualizar_transportador_ajax?aba=${abaAtiva}&ultima_verificacao=${ultimaVerificacao}`, {
+            return fetch(`atualizar_transportador_ajax?aba=${abaAtiva}&ultima_verificacao=${ultimaVerificacao}`, {
                 headers: { 'X-Requested-With': 'XMLHttpRequest' }
             })
             .then(response => {
@@ -369,6 +375,7 @@ try {
                 return response.json();
             })
             .then(data => {
+                houveNovidade = !!(data && data.atualizado);
                 if (!data || data.error) {
                     if (data && data.error) {
                         console.error('Erro na resposta:', data.error);
@@ -440,9 +447,10 @@ try {
                     }
                 }
             })
+            .then(() => houveNovidade)
             .catch(error => {
                 console.error('Erro na verificação:', error);
-                setTimeout(verificarAtualizacoes, TEMPO_POLLING * 2);
+                throw error; // o EOCPolling espera mais na próxima (sem abrir outro ciclo)
             })
             .finally(() => {
                 estaVerificando = false;
@@ -607,24 +615,7 @@ try {
         }
 
         function gerenciarEventosJanela() {
-            window.addEventListener('focus', function() {
-                if (!estaVerificando) {
-                    verificarAtualizacoes();
-                }
-            });
-            
-            window.addEventListener('blur', function() {
-                if (intervaloAtualizacao) {
-                    clearInterval(intervaloAtualizacao);
-                    intervaloAtualizacao = null;
-                }
-            });
-            
-            window.addEventListener('focus', function() {
-                if (!intervaloAtualizacao) {
-                    iniciarPolling();
-                }
-            });
+            // Nada a fazer: o EOCPolling (js/polling.js) para com a aba escondida e volta ao reabrir
         }
 
         // Função para filtrar conversas (opcional)

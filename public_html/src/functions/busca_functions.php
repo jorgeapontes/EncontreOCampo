@@ -217,16 +217,21 @@ function buscaCondicoes(PDO $db, array $f): array
  */
 function buscaSqlBase(string $colunas): string
 {
+    // A numeração por vendedor (limite do plano) usa só id e vendedor_id: copiar a linha
+    // inteira (com a descrição) para a tabela temporária deixava a lista de anúncios
+    // ~100x mais lenta com 20 mil anúncios (tests/carga.php). O resto do anúncio vem do
+    // JOIN com produtos, só para as linhas que passam.
     return "SELECT $colunas
             FROM (
-                SELECT produtos.*, ROW_NUMBER() OVER (PARTITION BY vendedor_id ORDER BY id ASC) AS rn
+                SELECT id, vendedor_id, ROW_NUMBER() OVER (PARTITION BY vendedor_id ORDER BY id ASC) AS rn
                 FROM produtos
                 WHERE status = 'ativo'
-            ) p
-            JOIN vendedores v ON p.vendedor_id = v.id
+            ) lim
+            JOIN produtos p ON p.id = lim.id
+            JOIN vendedores v ON lim.vendedor_id = v.id
             JOIN planos pl ON v.plano_id = pl.id
             JOIN usuarios u ON v.usuario_id = u.id
-            WHERE p.rn <= pl.limite_total_anuncios";
+            WHERE lim.rn <= pl.limite_total_anuncios";
 }
 
 /** Texto curto do que a busca filtra: "Laranja · Frutas Cítricas · até 50 km de Campinas/SP" */
@@ -373,6 +378,28 @@ function buscaColunasNotaVendedor(string $usuarioVendedor): string
 {
     return "(SELECT ROUND(AVG(av.nota), 1) FROM avaliacoes av WHERE av.tipo = 'vendedor' AND av.vendedor_id = $usuarioVendedor) AS nota_vendedor,
             (SELECT COUNT(*) FROM avaliacoes av WHERE av.tipo = 'vendedor' AND av.vendedor_id = $usuarioVendedor) AS avaliacoes_vendedor";
+}
+
+/**
+ * Nota dos vendedores de uma lista, numa consulta só: [usuario_id => ['media' => 4.7, 'total' => 12]].
+ * Para listas paginadas (só os vendedores da página), em vez de buscaColunasNotaVendedor().
+ */
+function buscaNotasVendedores(PDO $db, array $usuarioIds): array
+{
+    $usuarioIds = array_values(array_unique(array_map('intval', $usuarioIds)));
+    if (!$usuarioIds) {
+        return [];
+    }
+    $marcas = implode(',', array_fill(0, count($usuarioIds), '?'));
+    $consulta = $db->prepare("SELECT vendedor_id, ROUND(AVG(nota), 1) AS media, COUNT(*) AS total
+                              FROM avaliacoes WHERE tipo = 'vendedor' AND vendedor_id IN ($marcas)
+                              GROUP BY vendedor_id");
+    $consulta->execute($usuarioIds);
+    $notas = [];
+    foreach ($consulta->fetchAll(PDO::FETCH_ASSOC) as $linha) {
+        $notas[(int) $linha['vendedor_id']] = ['media' => $linha['media'], 'total' => (int) $linha['total']];
+    }
+    return $notas;
 }
 
 /** "★ 4,7 (12)" para o cartão; vazio se o vendedor ainda não tem avaliação. */

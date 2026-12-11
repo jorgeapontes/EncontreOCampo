@@ -76,11 +76,10 @@ $total_paginas = 1;
 
 try {
     /* LÓGICA PRINCIPAL DE FILTRO POR PLANO:
-       1. Criamos uma tabela derivada (p) que seleciona todos os produtos ativos.
-       2. Usamos ROW_NUMBER() para numerar os anúncios de cada vendedor (rn), 
-          ordenando por ID ASC (os mais antigos recebem números menores: 1, 2, 3...).
-       3. Fazemos JOIN com a tabela 'planos' (pl).
-       4. No WHERE final, filtramos: p.rn <= pl.limite_total_anuncios.
+       1. Uma tabela derivada (lim) numera só os ids dos produtos ativos de cada
+          vendedor com ROW_NUMBER() (rn), por ID ASC (os mais antigos: 1, 2, 3...).
+       2. JOIN com produtos (p) traz o resto do anúncio, e com 'planos' (pl) o limite.
+       3. No WHERE final: lim.rn <= pl.limite_total_anuncios (buscaSqlBase).
        Isso oculta automaticamente os anúncios mais novos que excedem o limite do plano atual.
     */
     $sql = buscaSqlBase("
@@ -107,8 +106,7 @@ try {
                 v.estado AS estado_vendedor,
                 v.cidade AS cidade_vendedor,
                 u.id AS vendedor_usuario_id,
-                pl.limite_total_anuncios,
-                " . buscaColunasNotaVendedor('u.id') . "
+                pl.limite_total_anuncios
             ");
 
     // Adiciona as condições extras (pesquisa, categoria, estado) se houverem
@@ -133,6 +131,16 @@ try {
     foreach ($params as $key => $value) $stmt->bindValue($key, $value);
     $stmt->execute();
     $anuncios = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    // Nota dos vendedores: numa consulta só, e só para os anúncios desta página (como
+    // coluna da consulta acima, era calculada para todos os anúncios antes do LIMIT)
+    $notas = buscaNotasVendedores($conn, array_column($anuncios, 'vendedor_usuario_id'));
+    foreach ($anuncios as &$item) {
+        $nota = $notas[(int) $item['vendedor_usuario_id']] ?? null;
+        $item['nota_vendedor'] = $nota['media'] ?? null;
+        $item['avaliacoes_vendedor'] = $nota['total'] ?? 0;
+    }
+    unset($item);
 } catch (PDOException $e) {
     // Detalhe técnico só no log; o visitante vê a mensagem amigável do template.
     error_log("anuncios: " . $e->getMessage());

@@ -19,6 +19,7 @@ $itensMenu = [
     'lgpd'          => ['href' => 'lgpd',                            'icon' => 'fa-user-lock',      'label' => 'LGPD'],
     'checklist'     => ['href' => 'checklist',                       'icon' => 'fa-tasks',          'label' => 'Checklist'],
     'erros'         => ['href' => 'monitoramento?aba=erros',         'icon' => 'fa-bug',            'label' => 'Erros'],
+    'lentidao'      => ['href' => 'monitoramento?aba=lentidao',      'icon' => 'fa-tachometer-alt', 'label' => 'Lentidão'],
     'backups'       => ['href' => 'monitoramento?aba=backups',       'icon' => 'fa-database',       'label' => 'Backups'],
     'configuracoes' => ['href' => 'monitoramento?aba=configuracoes', 'icon' => 'fa-cog',            'label' => 'Configurações'],
 ];

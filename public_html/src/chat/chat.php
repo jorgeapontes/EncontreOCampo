@@ -789,7 +789,7 @@ if (isset($ultima_proposta) && $ultima_proposta['status'] === 'assinando') {
                                 <div class="endereco-retirada-box">
                                     <strong><?php echo htmlspecialchars($endereco_vendedor['nome_comercial']); ?></strong><br>
                                     <?php echo htmlspecialchars($endereco_completo); ?><br>
-                                    CEP: <?php echo htmlspecialchars($endereco_vendedor['cep']); ?>
+                                    CEP: <?php echo htmlspecialchars((string) ($endereco_vendedor['cep'] ?? '')); ?>
                                 </div>
                                 <a href="https://www.google.com/maps/search/?api=1&query=<?php echo $endereco_maps; ?>"
                                    target="_blank"

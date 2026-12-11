@@ -878,7 +878,7 @@ function precoBR($valor) {
         </div>
     </footer>
 
-    <script src="script.js?v=20261014"></script>
+    <script src="script.js?v=20261211"></script>
     
     <!-- ============================================================
     CORREÇÃO: Validação Frontend de Arquivos

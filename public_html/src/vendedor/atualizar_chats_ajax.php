@@ -18,6 +18,14 @@ $vendedor_id = $_SESSION['vendedor_id'] ?? null; // Adicione esta linha se dispo
 $database = new Database();
 $conn = $database->getConnection();
 
+// O id de vendedor vem da sessão (posto pelo chats.php); sem ele, busca pelo usuário.
+// Sem isso as consultas abaixo comparariam com NULL e leriam a tabela inteira.
+if (!$vendedor_id && $usuario_tipo === 'vendedor') {
+    $consultaVendedor = $conn->prepare('SELECT id FROM vendedores WHERE usuario_id = ?');
+    $consultaVendedor->execute([(int) $usuario_id]);
+    $vendedor_id = (int) $consultaVendedor->fetchColumn() ?: null;
+}
+
 // TIMESTAMP da última verificação
 $ultima_verificacao = $_GET['ultima_verificacao'] ?? 0;
 
@@ -142,12 +150,16 @@ $stmt_novas->bindParam(':ultima_verificacao', $ultima_verificacao, PDO::PARAM_IN
     $novas_conversas = array_merge($novas_conversas_vendedor, $novas_conversas_comprador);
     
     // Verificar conversas removidas (excluídas pelo outro usuário ou arquivadas/movidas)
-    $sql_removidas = "SELECT cc.id as conversa_id
-                    FROM chat_conversas cc
-                    LEFT JOIN produtos p ON cc.produto_id = p.id
-                    WHERE ((p.vendedor_id = :vendedor_id AND cc.vendedor_excluiu = 1) 
-                        OR (cc.comprador_id = :usuario_id AND cc.comprador_excluiu = 1))
-                    AND UNIX_TIMESTAMP(GREATEST(COALESCE(cc.data_delecao, cc.ultima_mensagem_data), cc.data_criacao)) > :ultima_verificacao";
+    // Conversas do vendedor (anúncios dele) + as em que ele é comprador: duas consultas com
+    // índice unidas por UNION. Um OR entre as duas tabelas lia todas as conversas do site
+    // (tests/carga.php: ~400 ms com 80 mil conversas).
+    $sql_removidas = "SELECT id AS conversa_id FROM (
+                         SELECT cc.id FROM chat_conversas cc JOIN produtos p ON cc.produto_id = p.id
+                         WHERE p.vendedor_id = :vendedor_id AND cc.vendedor_excluiu = 1 AND UNIX_TIMESTAMP(GREATEST(COALESCE(cc.data_delecao, cc.ultima_mensagem_data), cc.data_criacao)) > :ultima_verificacao
+                         UNION
+                         SELECT cc.id FROM chat_conversas cc
+                         WHERE cc.comprador_id = :usuario_id AND cc.comprador_excluiu = 1 AND UNIX_TIMESTAMP(GREATEST(COALESCE(cc.data_delecao, cc.ultima_mensagem_data), cc.data_criacao)) > :ultima_verificacao
+                     ) removidas";
     
     $stmt_removidas = $conn->prepare($sql_removidas);
     $stmt_removidas->bindParam(':vendedor_id', $vendedor_id, PDO::PARAM_INT);
@@ -163,6 +175,14 @@ $stmt_novas->bindParam(':ultima_verificacao', $ultima_verificacao, PDO::PARAM_IN
         $response['conversas_removidas'] = $conversas_removidas;
     }
     
+    // Nada mudou desde a última verificação: a página só usa contadores e totais quando
+    // "atualizado" é true. Responde já e poupa as consultas de contagem (as mais pesadas).
+    if (!$response['atualizado']) {
+        header('Content-Type: application/json');
+        echo json_encode($response);
+        exit;
+    }
+
     // CONTAR TOTAL DE MENSAGENS NÃO LIDAS
     $sql_total_nao_lidas = "SELECT 
                             cc.id as conversa_id,
@@ -229,19 +249,19 @@ $stmt_novas->bindParam(':ultima_verificacao', $ultima_verificacao, PDO::PARAM_IN
     
     // CONTAR TOTAL DE CONVERSAS ATIVAS E ARQUIVADAS
     // Total ativas
-    $sql_total_ativas = "SELECT COUNT(*) as total
-                        FROM chat_conversas cc
-                        LEFT JOIN produtos p ON cc.produto_id = p.id
-                        WHERE ((p.vendedor_id = :vendedor_id AND cc.vendedor_excluiu = 0) 
-                            OR (cc.comprador_id = :usuario_id AND cc.comprador_excluiu = 0))
-                        AND cc.status = 'ativo'
-                        AND cc.transportador_id IS NULL";
-    
-    if (!$mostrar_arquivados) {
-        $sql_total_ativas .= " AND (cc.favorito_vendedor = 0 OR cc.favorito_comprador = 0)";
-    } else {
-        $sql_total_ativas .= " AND (cc.favorito_vendedor = 1 OR cc.favorito_comprador = 1)";
-    }
+    // Conversas do vendedor (anúncios dele) + as em que ele é comprador: duas consultas com
+    // índice unidas por UNION. Um OR entre as duas tabelas lia todas as conversas do site
+    // (tests/carga.php: ~400 ms com 80 mil conversas).
+    $filtroAba = $mostrar_arquivados
+        ? "AND (cc.favorito_vendedor = 1 OR cc.favorito_comprador = 1)"
+        : "AND (cc.favorito_vendedor = 0 OR cc.favorito_comprador = 0)";
+    $sql_total_ativas = "SELECT COUNT(*) as total FROM (
+                         SELECT cc.id FROM chat_conversas cc JOIN produtos p ON cc.produto_id = p.id
+                         WHERE p.vendedor_id = :vendedor_id AND cc.vendedor_excluiu = 0 AND cc.status = 'ativo' AND cc.transportador_id IS NULL $filtroAba
+                         UNION
+                         SELECT cc.id FROM chat_conversas cc
+                         WHERE cc.comprador_id = :usuario_id AND cc.comprador_excluiu = 0 AND cc.status = 'ativo' AND cc.transportador_id IS NULL $filtroAba
+                     ) ativas";
     
     $stmt_total_ativas = $conn->prepare($sql_total_ativas);
     $stmt_total_ativas->bindParam(':vendedor_id', $vendedor_id, PDO::PARAM_INT);
@@ -250,14 +270,13 @@ $stmt_novas->bindParam(':ultima_verificacao', $ultima_verificacao, PDO::PARAM_IN
     $response['total_conversas'] = $stmt_total_ativas->fetch(PDO::FETCH_ASSOC)['total'] ?? 0;
     
     // Total arquivadas
-    $sql_total_arquivadas = "SELECT COUNT(*) as total
-                            FROM chat_conversas cc
-                            LEFT JOIN produtos p ON cc.produto_id = p.id
-                            WHERE ((p.vendedor_id = :vendedor_id AND cc.vendedor_excluiu = 0) 
-                                OR (cc.comprador_id = :usuario_id AND cc.comprador_excluiu = 0))
-                            AND cc.status = 'ativo'
-                            AND cc.transportador_id IS NULL
-                            AND (cc.favorito_vendedor = 1 OR cc.favorito_comprador = 1)";
+    $sql_total_arquivadas = "SELECT COUNT(*) as total FROM (
+                         SELECT cc.id FROM chat_conversas cc JOIN produtos p ON cc.produto_id = p.id
+                         WHERE p.vendedor_id = :vendedor_id AND cc.vendedor_excluiu = 0 AND cc.status = 'ativo' AND cc.transportador_id IS NULL AND (cc.favorito_vendedor = 1 OR cc.favorito_comprador = 1)
+                         UNION
+                         SELECT cc.id FROM chat_conversas cc
+                         WHERE cc.comprador_id = :usuario_id AND cc.comprador_excluiu = 0 AND cc.status = 'ativo' AND cc.transportador_id IS NULL AND (cc.favorito_vendedor = 1 OR cc.favorito_comprador = 1)
+                     ) arquivadas";
     
     $stmt_total_arquivadas = $conn->prepare($sql_total_arquivadas);
     $stmt_total_arquivadas->bindParam(':vendedor_id', $vendedor_id, PDO::PARAM_INT);
@@ -266,7 +285,8 @@ $stmt_novas->bindParam(':ultima_verificacao', $ultima_verificacao, PDO::PARAM_IN
     $response['total_arquivadas'] = $stmt_total_arquivadas->fetch(PDO::FETCH_ASSOC)['total'] ?? 0;
     
 } catch (PDOException $e) {
-    $response['error'] = 'Erro ao buscar atualizações: ' . $e->getMessage();
+    error_log('Atualização da lista de conversas: ' . $e->getMessage());
+    $response['error'] = 'Erro ao buscar atualizações.'; // detalhe do banco só no log
 }
 
 header('Content-Type: application/json');

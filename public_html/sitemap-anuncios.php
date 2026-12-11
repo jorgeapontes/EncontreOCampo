@@ -26,16 +26,17 @@ if ($conn) {
                     COALESCE(p.data_atualizacao, p.data_criacao) AS lastmod,
                     u.id AS vendedor_usuario_id
                 FROM (
-                    SELECT
-                        produtos.*,
+                    -- só id e vendedor_id na numeração (a linha inteira deixava lento)
+                    SELECT id, vendedor_id,
                         ROW_NUMBER() OVER (PARTITION BY vendedor_id ORDER BY id ASC) AS rn
                     FROM produtos
                     WHERE status = 'ativo'
-                ) p
-                JOIN vendedores v ON p.vendedor_id = v.id
+                ) lim
+                JOIN produtos p ON p.id = lim.id
+                JOIN vendedores v ON lim.vendedor_id = v.id
                 JOIN planos pl ON v.plano_id = pl.id
                 JOIN usuarios u ON v.usuario_id = u.id
-                WHERE p.rn <= pl.limite_total_anuncios
+                WHERE lim.rn <= pl.limite_total_anuncios
                   AND u.status = 'ativo'
                 ORDER BY lastmod DESC";
 

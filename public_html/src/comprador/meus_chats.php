@@ -418,6 +418,7 @@ try {
         </div>
     </div>
 
+    <script src="../js/polling.js?v=1"></script>
     <script>
         function filtrarConversas(tipo) {
             const cards = document.querySelectorAll('.conversa-card');
@@ -485,45 +486,24 @@ try {
         // ============== ATUALIZAÇÃO DINÂMICA VIA AJAX ==============
 let ultimaVerificacao = Math.floor(Date.now() / 1000);
 let estaVerificando = false;
+let houveNovidade = false; // resposta da última verificação (para o EOCPolling)
+let poller = null;
 let intervaloAtualizacao = null;
 const TEMPO_POLLING = 10000; // 10 segundos
 
 function iniciarPolling() {
-    // Verificar imediatamente
-    verificarAtualizacoes();
-    
-    // Configurar intervalo
-    intervaloAtualizacao = setInterval(verificarAtualizacoes, TEMPO_POLLING);
-    
-    // Verificar quando a janela ganha foco
-    window.addEventListener('focus', function() {
-        if (!estaVerificando) {
-            verificarAtualizacoes();
-        }
-    });
-    
-    // Parar polling quando a janela perde foco (opcional, economiza recursos)
-    window.addEventListener('blur', function() {
-        if (intervaloAtualizacao) {
-            clearInterval(intervaloAtualizacao);
-            intervaloAtualizacao = null;
-        }
-    });
-    
-    // Retomar quando ganha foco novamente
-    window.addEventListener('focus', function() {
-        if (!intervaloAtualizacao) {
-            intervaloAtualizacao = setInterval(verificarAtualizacoes, TEMPO_POLLING);
-        }
-    });
+    // js/polling.js: verifica a cada TEMPO_POLLING; sem novidade vai espaçando até 1 min;
+    // com a aba escondida não pergunta nada (e verifica na hora ao voltar)
+    if (!poller) poller = EOCPolling(verificarAtualizacoes, { minimo: TEMPO_POLLING, maximo: 60000 });
+    poller.agora();
 }
 
 function verificarAtualizacoes() {
-    if (estaVerificando) return;
+    if (estaVerificando) return Promise.resolve(false);
     
     estaVerificando = true;
     
-    fetch(`atualizar_chats_ajax?aba=<?php echo $aba; ?>&ultima_verificacao=${ultimaVerificacao}`, {
+    return fetch(`atualizar_chats_ajax?aba=<?php echo $aba; ?>&ultima_verificacao=${ultimaVerificacao}`, {
         headers: {
             'X-Requested-With': 'XMLHttpRequest'
         }
@@ -535,6 +515,7 @@ function verificarAtualizacoes() {
         return response.json();
     })
     .then(data => {
+        houveNovidade = !!(data && data.atualizado);
         // Atualizar timestamp
         ultimaVerificacao = data.timestamp || Math.floor(Date.now() / 1000);
         
@@ -579,10 +560,10 @@ function verificarAtualizacoes() {
             }
         }
     })
+    .then(() => houveNovidade)
     .catch(error => {
         console.error('Erro na verificação:', error);
-        // Tentar novamente mais tarde
-        setTimeout(verificarAtualizacoes, TEMPO_POLLING * 2);
+        throw error; // o EOCPolling espera mais na próxima (sem abrir outro ciclo)
     })
     .finally(() => {
         estaVerificando = false;

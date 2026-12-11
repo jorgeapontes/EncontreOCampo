@@ -502,6 +502,7 @@ try {
         </div>
     </div>
 
+    <script src="../js/polling.js?v=1"></script>
     <script>
         function filtrarConversas(tipo) {
             const cards = document.querySelectorAll('.conversa-card');
@@ -560,6 +561,8 @@ try {
 let conversasCache = new Map(); // Cache de conversas já renderizadas
 let ultimaVerificacao = Math.floor(Date.now() / 1000);
 let estaVerificando = false;
+let houveNovidade = false; // resposta da última verificação (para o EOCPolling)
+let poller = null;
 let intervaloAtualizacao = null;
 const TEMPO_POLLING = 8000; // 8 segundos
 
@@ -916,15 +919,18 @@ function removerConversa(conversaId) {
 
 // Função de polling para atualizações
 function iniciarPolling() {
-    intervaloAtualizacao = setInterval(verificarAtualizacoes, TEMPO_POLLING);
+    // js/polling.js: verifica a cada TEMPO_POLLING; sem novidade vai espaçando até 1 min;
+    // com a aba escondida não pergunta nada (e verifica na hora ao voltar)
+    if (!poller) poller = EOCPolling(verificarAtualizacoes, { minimo: TEMPO_POLLING, maximo: 60000 });
+    poller.iniciar();
 }
 
 function verificarAtualizacoes() {
-    if (estaVerificando) return;
+    if (estaVerificando) return Promise.resolve(false);
     
     estaVerificando = true;
     
-    fetch(`atualizar_chats_ajax?aba=<?php echo $aba; ?>&ultima_verificacao=${ultimaVerificacao}`, {
+    return fetch(`atualizar_chats_ajax?aba=<?php echo $aba; ?>&ultima_verificacao=${ultimaVerificacao}`, {
         headers: { 'X-Requested-With': 'XMLHttpRequest' }
     })
     .then(response => {
@@ -934,6 +940,7 @@ function verificarAtualizacoes() {
         return response.json();
     })
     .then(data => {
+        houveNovidade = !!(data && data.atualizado);
         if (!data || data.error) {
             if (data && data.error) {
                 console.error('Erro na resposta:', data.error);
@@ -994,19 +1001,23 @@ function verificarAtualizacoes() {
                             if (card) {
                                 atualizarConversaExistente(card, conversa);
                             }
-                            if (data.novas_conversas.length <= 0) {
-                                mostrarNotificacaoNovasMensagens(data.ultimas_mensagens.length);
-                                // Animação sutil
-                                badgeNovo.classList.add('pulsando');
-                                setTimeout(() => {
-                                    badge.classList.remove('pulsando');
-                                }, 1000);
+                            // Animação sutil no selo de "novas" da conversa
+                            const selo = card ? card.querySelector('.badge-novo') : null;
+                            if (selo) {
+                                selo.classList.add('pulsando');
+                                setTimeout(() => selo.classList.remove('pulsando'), 1000);
                             }
                         }
                     }
                 });
             }
             
+            // Um aviso só para o lote (antes saía um por mensagem)
+            if (Array.isArray(data.ultimas_mensagens) && data.ultimas_mensagens.length > 0
+                && !(Array.isArray(data.novas_conversas) && data.novas_conversas.length > 0)) {
+                mostrarNotificacaoNovasMensagens(data.ultimas_mensagens.length);
+            }
+
             // 5. Atualizar estatísticas
             atualizarEstatisticas(data);
             
@@ -1017,9 +1028,10 @@ function verificarAtualizacoes() {
             }
         }
     })
+    .then(() => houveNovidade)
     .catch(error => {
         console.error('Erro na verificação:', error);
-        setTimeout(verificarAtualizacoes, TEMPO_POLLING * 2);
+        throw error; // o EOCPolling espera mais na próxima (sem abrir outro ciclo)
     })
     .finally(() => {
         estaVerificando = false;
@@ -1175,24 +1187,7 @@ function mostrarNotificacao(mensagem) {
 }
 
 function gerenciarEventosJanela() {
-    window.addEventListener('focus', function() {
-        if (!estaVerificando) {
-            verificarAtualizacoes();
-        }
-    });
-    
-    window.addEventListener('blur', function() {
-        if (intervaloAtualizacao) {
-            clearInterval(intervaloAtualizacao);
-            intervaloAtualizacao = null;
-        }
-    });
-    
-    window.addEventListener('focus', function() {
-        if (!intervaloAtualizacao) {
-            iniciarPolling();
-        }
-    });
+    // Nada a fazer: o EOCPolling (js/polling.js) para com a aba escondida e volta ao reabrir
 }
 
 // Modificar a função filtrarConversas existente

@@ -1364,6 +1364,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
 // Função para verificar notificações não lidas
 function verificarNotificacoes() {
+    if (document.hidden) return; // aba escondida: verifica quando voltar (visibilitychange)
     if (document.querySelector('.fa-bell')) {
         fetch('verificar_notificacoes')
             .then(response => response.json())
@@ -1387,6 +1388,7 @@ function verificarNotificacoes() {
 }
 
 setInterval(verificarNotificacoes, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) verificarNotificacoes(); });
 document.addEventListener('DOMContentLoaded', verificarNotificacoes);
 
 // Expor funções para o HTML

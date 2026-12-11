@@ -16,6 +16,14 @@ $vendedor_id = $_SESSION['vendedor_id'] ?? null;
 $database = new Database();
 $conn = $database->getConnection();
 
+// O id de vendedor vem da sessão (posto pelo chats.php); sem ele, busca pelo usuário.
+// Sem isso as consultas abaixo comparariam com NULL e leriam a tabela inteira.
+if (!$vendedor_id && ($_SESSION['usuario_tipo'] ?? '') === 'vendedor') {
+    $consultaVendedor = $conn->prepare('SELECT id FROM vendedores WHERE usuario_id = ?');
+    $consultaVendedor->execute([(int) $usuario_id]);
+    $vendedor_id = (int) $consultaVendedor->fetchColumn() ?: null;
+}
+
 $response = [
     'conversas' => [],
     'timestamp' => time(),
@@ -128,14 +136,16 @@ try {
     $response['total_nao_lidas'] = $total_nao_lidas;
     
     // Contar arquivadas
-    $sql_arquivadas = "SELECT COUNT(*) as total
-                      FROM chat_conversas cc
-                      LEFT JOIN produtos p ON cc.produto_id = p.id
-                      WHERE ((p.vendedor_id = :vendedor_id AND cc.vendedor_excluiu = 0) 
-                          OR (cc.comprador_id = :usuario_id AND cc.comprador_excluiu = 0))
-                      AND cc.status = 'ativo'
-                      AND cc.transportador_id IS NULL
-                      AND (cc.favorito_vendedor = 1 OR cc.favorito_comprador = 1)";
+    // Conversas do vendedor (anúncios dele) + as em que ele é comprador: duas consultas com
+    // índice unidas por UNION. Um OR entre as duas tabelas lia todas as conversas do site
+    // (tests/carga.php: ~400 ms com 80 mil conversas).
+    $sql_arquivadas = "SELECT COUNT(*) as total FROM (
+                         SELECT cc.id FROM chat_conversas cc JOIN produtos p ON cc.produto_id = p.id
+                         WHERE p.vendedor_id = :vendedor_id AND cc.vendedor_excluiu = 0 AND cc.status = 'ativo' AND cc.transportador_id IS NULL AND (cc.favorito_vendedor = 1 OR cc.favorito_comprador = 1)
+                         UNION
+                         SELECT cc.id FROM chat_conversas cc
+                         WHERE cc.comprador_id = :usuario_id AND cc.comprador_excluiu = 0 AND cc.status = 'ativo' AND cc.transportador_id IS NULL AND (cc.favorito_vendedor = 1 OR cc.favorito_comprador = 1)
+                     ) arquivadas";
     
     $stmt_arquivadas = $conn->prepare($sql_arquivadas);
     $stmt_arquivadas->bindParam(':vendedor_id', $vendedor_id, PDO::PARAM_INT);
@@ -144,7 +154,8 @@ try {
     $response['total_arquivadas'] = $stmt_arquivadas->fetch(PDO::FETCH_ASSOC)['total'] ?? 0;
     
 } catch (PDOException $e) {
-    $response['error'] = 'Erro ao carregar conversas: ' . $e->getMessage();
+    error_log('Lista de conversas do vendedor: ' . $e->getMessage());
+    $response['error'] = 'Erro ao carregar conversas.'; // detalhe do banco só no log
 }
 
 header('Content-Type: application/json');

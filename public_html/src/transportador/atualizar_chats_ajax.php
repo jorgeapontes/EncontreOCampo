@@ -74,6 +74,14 @@ try {
         $response['novas_mensagens'] = $novas_mensagens;
     }
     
+    // Nada mudou desde a última verificação: a página só usa contadores e totais quando
+    // "atualizado" é true. Responde já e poupa as consultas de contagem (as mais pesadas).
+    if (!$response['atualizado']) {
+        header('Content-Type: application/json');
+        echo json_encode($response);
+        exit;
+    }
+
     // CONTAR TOTAL DE MENSAGENS NÃO LIDAS
     if ($usuario_tipo === 'transportador') {
         $sql_total_nao_lidas = "SELECT 
@@ -171,7 +179,8 @@ try {
     }
     
 } catch (PDOException $e) {
-    $response['error'] = 'Erro ao buscar atualizações: ' . $e->getMessage();
+    error_log('Atualização da lista de conversas: ' . $e->getMessage());
+    $response['error'] = 'Erro ao buscar atualizações.'; // detalhe do banco só no log
 }
 
 header('Content-Type: application/json');

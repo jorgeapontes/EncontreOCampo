@@ -10,6 +10,7 @@ if (!isset($_SESSION['usuario_id'])) {
 }
 
 $usuario_id = $_SESSION['usuario_id'];
+session_write_close(); // só lê a sessão: não segura o lock enquanto consulta o banco
 $database = new Database();
 $conn = $database->getConnection();
 

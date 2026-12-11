@@ -697,6 +697,29 @@ try {
 }
 
 // =============================================
+// PÁGINAS LENTAS (aba Lentidão): quantas na última semana e limpeza (30 dias)
+// =============================================
+cronLog('----------------------------------------');
+cronLog('Páginas lentas');
+try {
+    require_once __DIR__ . '/../functions/lentidao_functions.php';
+    $removidasLentas = lentidaoLimpar();
+    $lentasSemana = lentidaoLer(7);
+    if ($lentasSemana) {
+        $piorLenta = lentidaoResumo($lentasSemana)[0];
+        cronLog('   ⚠️ ' . count($lentasSemana) . ' requisição(ões) acima de ' . LENTIDAO_LIMITE_MS . ' ms nos últimos 7 dias; a que mais pesa: '
+            . $piorLenta['pagina'] . ' (' . $piorLenta['vezes'] . 'x, típico ' . $piorLenta['mediana'] . ' ms). Veja a aba Lentidão.');
+    } else {
+        cronLog('   ✅ Nenhuma página acima de ' . LENTIDAO_LIMITE_MS . ' ms nos últimos 7 dias.');
+    }
+    if ($removidasLentas > 0) {
+        cronLog("   🧹 {$removidasLentas} registro(s) com mais de " . LENTIDAO_DIAS . ' dias apagado(s).');
+    }
+} catch (Throwable $e) {
+    cronLog('   ❌ ERRO (páginas lentas): ' . $e->getMessage());
+}
+
+// =============================================
 // TAMANHOS E ESPAÇO EM DISCO
 // =============================================
 cronLog('----------------------------------------');

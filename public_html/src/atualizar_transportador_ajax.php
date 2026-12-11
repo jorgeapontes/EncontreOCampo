@@ -10,6 +10,7 @@ if (!isset($_SESSION['usuario_id']) || !isset($_SESSION['usuario_tipo'])) {
 
 $usuario_id = $_SESSION['usuario_id'];
 $usuario_tipo = $_SESSION['usuario_tipo'] ?? '';
+session_write_close(); // libera o lock da sessão para não travar outras requisições do usuário
 $aba = $_GET['aba'] ?? 'ativos';
 $mostrar_arquivados = ($aba === 'arquivados');
 
@@ -119,6 +120,14 @@ try {
         $response['novas_mensagens'] = $novas_mensagens;
     }
     
+    // Nada mudou desde a última verificação: a página só usa contadores e totais quando
+    // "atualizado" é true. Responde já e poupa as consultas de contagem (as mais pesadas).
+    if (!$response['atualizado']) {
+        header('Content-Type: application/json');
+        echo json_encode($response);
+        exit;
+    }
+
     // CONTAR TOTAL DE MENSAGENS NÃO LIDAS
     $sql_contadores = "SELECT 
                         cc.id as conversa_id,
@@ -193,7 +202,8 @@ try {
     $response['total_conversas'] = $stmt_total->fetch(PDO::FETCH_ASSOC)['total'] ?? 0;
     
 } catch (PDOException $e) {
-    $response['error'] = 'Erro ao buscar atualizações: ' . $e->getMessage();
+    error_log('Atualização da lista de conversas: ' . $e->getMessage());
+    $response['error'] = 'Erro ao buscar atualizações.'; // detalhe do banco só no log
 }
 
 header('Content-Type: application/json');

@@ -42,6 +42,9 @@ if (!defined('PASTA_PRIVADA')) {
 
     // Proteção CSRF do site todo (token por sessão, checado em todo POST)
     require_once __DIR__ . '/csrf_functions.php';
+
+    // Páginas que passam de 1 s ficam registradas (aba Lentidão do monitoramento)
+    require_once __DIR__ . '/lentidao_functions.php';
 }
 
 if (!function_exists('documentoCaminhoFisico')) {

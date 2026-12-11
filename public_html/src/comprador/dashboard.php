@@ -134,8 +134,37 @@ try {
     error_log("Erro ao contar não-lidas procurando transportador: " . $e->getMessage());
     $dashboard_data['procurando_nao_lidas'] = 0;
 }
-?>
 
+// 6. LEMBRETE DE AVALIAÇÃO: vendedores de compras fechadas que o comprador ainda não avaliou.
+// Aparece 3 dias depois do acordo (ou antes, se a entrega já foi marcada como entregue).
+$avaliar_vendedores = [];
+if (!$is_pendente) {
+    try {
+        $sql_avaliar = "SELECT p.vendedor_id AS vendedor_usuario_id,
+                               COALESCE(NULLIF(v.nome_comercial, ''), u.nome) AS vendedor_nome,
+                               SUBSTRING_INDEX(GROUP_CONCAT(pr.nome ORDER BY p.data_atualizacao DESC SEPARATOR '\n'), '\n', 1) AS produto_nome,
+                               MAX(p.data_atualizacao) AS quando
+                        FROM propostas p
+                        JOIN usuarios u ON u.id = p.vendedor_id
+                        LEFT JOIN vendedores v ON v.usuario_id = p.vendedor_id
+                        LEFT JOIN produtos pr ON pr.id = p.produto_id
+                        WHERE p.comprador_id = :usuario_id
+                          AND p.status = 'aceita'
+                          AND (p.status_entrega = 'entregue' OR p.data_atualizacao <= NOW() - INTERVAL 3 DAY)
+                          AND NOT EXISTS (SELECT 1 FROM avaliacoes a
+                                          WHERE a.tipo = 'vendedor' AND a.avaliador_usuario_id = :usuario_id2
+                                            AND a.vendedor_id = p.vendedor_id)
+                        GROUP BY p.vendedor_id, vendedor_nome
+                        ORDER BY quando DESC
+                        LIMIT 3";
+        $stmt_avaliar = $conn->prepare($sql_avaliar);
+        $stmt_avaliar->execute([':usuario_id' => $usuario_id, ':usuario_id2' => $usuario_id]);
+        $avaliar_vendedores = $stmt_avaliar->fetchAll(PDO::FETCH_ASSOC);
+    } catch (PDOException $e) {
+        error_log("Erro ao buscar vendedores para avaliar: " . $e->getMessage());
+    }
+}
+?>
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -158,101 +187,142 @@ try {
     <br>
 
     <div class="main-content">
-        <section class="header">    
-            <center>
-                <h1>Bem-vindo, <?php echo $usuario_nome ?>!</h1>
-                <?php if ($is_pendente): ?>
-                    <p class="subtitulo">(Cadastro aguardando aprovação)</p>
-                <?php endif; ?>
-            </center>
+        <section class="header">
+            <h1>Olá, <?php echo $usuario_nome; /* já escapado no topo */ ?>!</h1>
+            <?php if ($is_pendente): ?>
+                <p class="subtitulo">(Cadastro aguardando aprovação)</p>
+            <?php endif; ?>
         </section>
 
         <?php if ($is_pendente): ?>
             <div class="aviso-status">
                 <i class="fas fa-info-circle"></i>
-                <strong>Seu cadastro está aguardando aprovação.</strong> 
+                <strong>Seu cadastro está aguardando aprovação.</strong>
                 Enquanto isso, você pode visualizar anúncios, favoritar produtos e editar seus dados.
-                <br>
             </div>
         <?php endif; ?>
-        
+
+        <form class="busca-painel" action="../anuncios" method="get" role="search">
+            <i class="fas fa-search" aria-hidden="true"></i>
+            <input type="search" name="pesquisa" placeholder="Buscar produtos (ex.: laranja)" aria-label="Buscar produtos" maxlength="100">
+            <button type="submit">Buscar</button>
+        </form>
+
         <section class="info-cards">
-            <?php if (!$is_pendente): ?>
-                <!-- Cards apenas para usuários ativos -->
-                <a href="meus_chats">
-                    <div class="card">
-                        <i class="fas fa-comments"></i>
-                        <h3>Meus Chats</h3>
-                        <p><?php echo $dashboard_data['total_chats']; ?></p>
-                    </div>
-                </a>
-
-                <a href="meus_chats?filtro=nao-lidos">
-                    <div class="card">
-                        <i class="fas fa-envelope"></i>
-                        <h3>Mensagens Novas</h3>
-                        <p><?php echo $dashboard_data['chats_nao_lidos']; ?></p>
-                    </div>
-                </a>
-
-                <a href="../procurando_transportador">
-                    <div class="card">
-                        <i class="fa-solid fa-magnifying-glass"></i>
-                        <h3>Procurando transportador </h3>
-                        <p>
-                            <?php
-                                $n = (int)$dashboard_data['procurando_nao_lidas'];
-                                echo $n . ' não ' . ($n === 1 ? 'lida' : 'lidas');
-                            ?>
-                        </p>
-                    </div>
-                </a>
-
-                <a href="negociacoes">
-                    <div class="card">
-                        <i class="fa-solid fa-bag-shopping"></i>
-                        <h3>Compras realizadas</h3>
-                        <p>Ver</p>
-                    </div>
-                </a>
-            <?php endif; ?>
-            
-            <!-- Card de favoritos - disponível para todos -->
-            <a href="favoritos">
-                <div class="card">
-                    <i class="fas fa-heart"></i>
-                    <h3>Favoritos</h3>
-                    <p><?php echo $dashboard_data['favoritos']; ?></p>
-                </div>
-            </a>
-        </section>
-
-        <section class="header sub">
-            <center>
-                <h3>Ações rápidas</h3>
-            </center>
-        </section>
-
-        <section class="acoes-rapidas">
-    <a href="../anuncios">
-        <i class="fa-solid fa-dollar-sign"></i>
-        <span>Ver Anúncios</span>
-            </a>
-            
-            <?php if (!$is_pendente): ?>
-                <!-- Apenas para usuários ativos -->
-                <a href="meus_chats">
+            <?php if (!$is_pendente):
+                $nao_lidas = (int) $dashboard_data['chats_nao_lidos'];
+                $frete_nao_lidas = (int) $dashboard_data['procurando_nao_lidas'];
+            ?>
+                <a href="meus_chats<?php echo $nao_lidas > 0 ? '?filtro=nao-lidos' : ''; ?>" class="card">
                     <i class="fas fa-comments"></i>
-                    <span>Meus chats</span>
+                    <h3>Conversas</h3>
+                    <p><?php echo (int) $dashboard_data['total_chats']; ?></p>
+                    <?php if ($nao_lidas > 0): ?>
+                        <span class="card-selo"><?php echo $nao_lidas . ($nao_lidas === 1 ? ' nova' : ' novas'); ?></span>
+                    <?php endif; ?>
+                </a>
+
+                <a href="negociacoes" class="card">
+                    <i class="fa-solid fa-bag-shopping"></i>
+                    <h3>Compras</h3>
+                    <p class="card-ver">Ver</p>
                 </a>
             <?php endif; ?>
-            
-            <a href="perfil">
-                <i class="fas fa-user-circle"></i>
-                <span>Meu Perfil</span>
+
+            <a href="favoritos" class="card">
+                <i class="fas fa-heart"></i>
+                <h3>Favoritos</h3>
+                <p><?php echo (int) $dashboard_data['favoritos']; ?></p>
             </a>
-            
+
+            <?php if (!$is_pendente): ?>
+                <a href="../procurando_transportador" class="card">
+                    <i class="fa-solid fa-truck"></i>
+                    <h3>Frete</h3>
+                    <p class="card-ver">Ver</p>
+                    <?php if ($frete_nao_lidas > 0): ?>
+                        <span class="card-selo"><?php echo $frete_nao_lidas . ($frete_nao_lidas === 1 ? ' nova' : ' novas'); ?></span>
+                    <?php endif; ?>
+                </a>
+            <?php endif; ?>
+        </section>
+
+        <?php if (!empty($avaliar_vendedores)): ?>
+        <section class="painel-bloco" id="bloco-avaliar">
+            <h2><i class="fas fa-star"></i> Como foi a sua compra?</h2>
+            <p class="painel-bloco-sub">Sua avaliação ajuda outros compradores a escolher com quem negociar.</p>
+            <?php foreach ($avaliar_vendedores as $av): ?>
+                <div class="avaliar-item" data-vendedor="<?php echo (int) $av['vendedor_usuario_id']; ?>">
+                    <div class="avaliar-texto">
+                        <strong><?php echo htmlspecialchars((string) $av['vendedor_nome']); ?></strong>
+                        <?php if (!empty($av['produto_nome'])): ?>
+                            <span><?php echo htmlspecialchars((string) $av['produto_nome']); ?></span>
+                        <?php endif; ?>
+                    </div>
+                    <div class="avaliar-acoes">
+                        <a href="../avaliar?tipo=vendedor&vendedor_id=<?php echo (int) $av['vendedor_usuario_id']; ?>" class="btn-avaliar-vendedor">Avaliar</a>
+                        <button type="button" class="btn-agora-nao" aria-label="Agora não">Agora não</button>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+        </section>
+        <?php endif; ?>
+
+        <section class="painel-bloco" id="bloco-vistos" hidden>
+            <h2><i class="fas fa-clock-rotate-left"></i> Vistos recentemente</h2>
+            <div class="vistos-lista" id="vistos-lista"></div>
         </section>
     </div>
+
+    <script>
+        // "Agora não" no lembrete de avaliação: some por 30 dias neste aparelho
+        (function () {
+            const bloco = document.getElementById('bloco-avaliar');
+            if (!bloco) return;
+            const chave = (id) => 'eoc_avaliar_depois_' + id;
+            const agora = Date.now();
+            bloco.querySelectorAll('.avaliar-item').forEach((item) => {
+                const id = item.dataset.vendedor;
+                try {
+                    if (Number(localStorage.getItem(chave(id)) || 0) > agora) item.remove();
+                } catch (e) {}
+                const botao = item.querySelector('.btn-agora-nao');
+                if (botao) botao.addEventListener('click', () => {
+                    try { localStorage.setItem(chave(id), String(agora + 30 * 864e5)); } catch (e) {}
+                    item.remove();
+                    if (!bloco.querySelector('.avaliar-item')) bloco.remove();
+                });
+            });
+            if (!bloco.querySelector('.avaliar-item')) bloco.remove();
+        })();
+
+        // "Vistos recentemente": anúncios guardados neste aparelho por visualizar_anuncio
+        (function () {
+            let lista = [];
+            try { lista = JSON.parse(localStorage.getItem('eoc_vistos') || '[]'); } catch (e) {}
+            if (!Array.isArray(lista)) return;
+            lista = lista.filter(v => v && Number.isInteger(v.id) && v.id > 0).slice(0, 8);
+            if (!lista.length) return;
+            const caixa = document.getElementById('vistos-lista');
+            const imgOk = (u) => typeof u === 'string' && /^\/(?!\/)/.test(u) ? u : '/img/placeholder.png';
+            lista.forEach((v) => {
+                const a = document.createElement('a');
+                a.className = 'visto-card';
+                a.href = '../visualizar_anuncio?anuncio_id=' + v.id;
+                const img = document.createElement('img');
+                img.src = imgOk(v.img);
+                img.alt = '';
+                img.loading = 'lazy';
+                img.onerror = () => { img.onerror = null; img.src = '../../img/placeholder.png'; };
+                const nome = document.createElement('strong');
+                nome.textContent = String(v.nome || 'Anúncio');
+                const preco = document.createElement('span');
+                preco.textContent = String(v.preco || '');
+                a.append(img, nome, preco);
+                caixa.appendChild(a);
+            });
+            document.getElementById('bloco-vistos').hidden = false;
+        })();
+    </script>
 </body>
 </html>

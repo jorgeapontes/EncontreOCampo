@@ -749,6 +749,30 @@ $url_volta_favorito = urlencode('../visualizar_anuncio?anuncio_id=' . $anuncio_i
         </div>
     </main>
 
+    <?php
+    // Barra fixa no rodapé do celular: preço + contato sempre a um toque.
+    // Só aparece quando o botão "Conversar com o Vendedor" da página sai da tela.
+    $barra_contato = null;
+    if (!$eh_dono) {
+        if ($pode_negociar && $conta_ativa) {
+            $barra_contato = ['href' => 'chat/chat?produto_id=' . (int) $anuncio_id, 'texto' => 'Conversar', 'icone' => 'fa-comments'];
+        } elseif (!$is_logged_in) {
+            $barra_contato = ['href' => 'login', 'texto' => 'Entrar para conversar', 'icone' => 'fa-right-to-bracket'];
+        }
+    }
+    ?>
+    <?php if ($barra_contato): ?>
+    <div class="barra-contato-celular" id="barra-contato-celular" aria-hidden="true">
+        <div class="barra-contato-preco">
+            <strong>R$ <?php echo $preco_display; ?></strong>
+            <span>por <?php echo $unidade; /* já escapado acima */ ?></span>
+        </div>
+        <a href="<?php echo htmlspecialchars($barra_contato['href']); ?>" class="barra-contato-botao" tabindex="-1">
+            <i class="fas <?php echo $barra_contato['icone']; ?>"></i> <?php echo $barra_contato['texto']; ?>
+        </a>
+    </div>
+    <?php endif; ?>
+
     <?php require __DIR__ . '/includes/footer.php'; ?>
 
     <script>
@@ -851,6 +875,44 @@ $url_volta_favorito = urlencode('../visualizar_anuncio?anuncio_id=' . $anuncio_i
                 updateCarrossel();
             }
         });
+
+        // "Vistos recentemente": guarda o anúncio só neste aparelho (localStorage),
+        // para o painel do comprador mostrar os últimos abertos. Nada vai para o servidor.
+        (function () {
+            try {
+                const item = <?= json_encode([
+                    'id' => (int) $anuncio_id,
+                    'nome' => (string) $anuncio['produto'],
+                    'preco' => 'R$ ' . $preco_display . ' / ' . html_entity_decode($unidade, ENT_QUOTES, 'UTF-8'),
+                    'img' => (strpos($og_imagem, $url_site . '/') === 0 && $og_imagem !== $url_site . '/img/logo-nova.png')
+                        ? substr($og_imagem, strlen($url_site)) : '/img/placeholder.png',
+                ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+                const chave = 'eoc_vistos';
+                let lista = JSON.parse(localStorage.getItem(chave) || '[]');
+                if (!Array.isArray(lista)) lista = [];
+                lista = lista.filter(v => v && v.id !== item.id);
+                lista.unshift(Object.assign(item, { t: Date.now() }));
+                localStorage.setItem(chave, JSON.stringify(lista.slice(0, 8)));
+            } catch (e) { /* modo privado ou armazenamento cheio: ignora */ }
+        })();
+
+        // Barra de contato do celular: aparece quando o botão da página sai da tela
+        (function () {
+            const barra = document.getElementById('barra-contato-celular');
+            const alvo = document.querySelector('.botoes-compra') || document.querySelector('.aviso-acao');
+            if (!barra || !alvo || !('IntersectionObserver' in window)) return;
+            const mostrar = (sim) => {
+                barra.classList.toggle('visivel', sim);
+                barra.setAttribute('aria-hidden', sim ? 'false' : 'true');
+                barra.querySelector('a').tabIndex = sim ? 0 : -1;
+                document.body.classList.toggle('com-barra-contato', sim);
+            };
+            new IntersectionObserver((itens) => {
+                const it = itens[0];
+                // Some só quando o botão já passou para cima (rolando para baixo) ou ainda não chegou
+                mostrar(!it.isIntersecting);
+            }, { threshold: 0 }).observe(alvo);
+        })();
     </script>
 </body>
 </html>

@@ -217,3 +217,52 @@ button.btn-chat {
     font-family: inherit;
     line-height: inherit;
 }
+
+/* Barra fixa de contato (só no celular). Ver visualizar_anuncio.php */
+.barra-contato-celular { display: none; }
+
+@media (max-width: 768px) {
+    .barra-contato-celular {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 900;
+        padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+        background: #fff;
+        box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.12);
+        transform: translateY(110%);
+        transition: transform 0.25s ease;
+    }
+
+    .barra-contato-celular.visivel { transform: translateY(0); }
+
+    .barra-contato-preco { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+    .barra-contato-preco strong { font-size: 1.15rem; color: #2E7D32; white-space: nowrap; }
+    .barra-contato-preco span { font-size: 0.8rem; color: #666; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .barra-contato-botao {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 46px;
+        padding: 0 20px;
+        border-radius: 8px;
+        background: linear-gradient(135deg, #25D366 0%, #128C7E 100%);
+        color: #fff;
+        font-weight: 600;
+        text-decoration: none;
+        white-space: nowrap;
+    }
+
+    /* espaço para a barra não cobrir o fim da página (rodapé) */
+    body.com-barra-contato { padding-bottom: 76px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .barra-contato-celular { transition: none; }
+}

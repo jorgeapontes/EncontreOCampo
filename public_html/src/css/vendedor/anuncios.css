@@ -858,3 +858,11 @@ th:last-child {
         text-align: center;
     }
 }
+
+/* Botão dentro do aviso de lista vazia: centralizado e dentro da caixa
+   (o .cta-button do topo flutua à direita; aqui não pode) */
+.empty-state .cta-button {
+    float: none;
+    display: inline-flex;
+    margin: 14px 0 0;
+}

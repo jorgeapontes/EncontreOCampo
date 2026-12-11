@@ -584,3 +584,165 @@ th:last-child {
         margin-left: 10px;
     }
 }
+
+/* ===== Painel enxuto (2026-12): busca, 4 cartões, avaliação e vistos ===== */
+.header { text-align: center; padding: 10px 20px; margin-bottom: 16px; }
+.header h1 { font-size: 2.2rem; line-height: 1.2; overflow-wrap: anywhere; }
+
+.busca-painel {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 720px;
+    margin: 0 auto 24px;
+    background: var(--white);
+    border: 1px solid #E0E0E0;
+    border-radius: 10px;
+    padding: 6px 6px 6px 14px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+.busca-painel > i { color: #888; }
+.busca-painel input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    font: inherit;
+    font-size: 1rem;
+    padding: 10px 4px;
+    background: transparent;
+}
+.busca-painel button {
+    border: none;
+    border-radius: 8px;
+    background: var(--primary-color);
+    color: var(--white);
+    font: inherit;
+    font-weight: 600;
+    padding: 0 18px;
+    min-height: 44px;
+    cursor: pointer;
+}
+.busca-painel button:hover { background: var(--primary-dark); }
+.busca-painel:focus-within { border-color: var(--primary-color); }
+
+.info-cards {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 28px;
+}
+.info-cards a.card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 18px 10px 14px;
+    min-height: 130px;
+}
+.info-cards a.card:hover { transform: translateY(-4px); }
+.card i { font-size: 1.8rem; }
+.card h3 { font-size: 1rem; font-weight: 500; }
+.card p { font-size: 2rem; line-height: 1.1; }
+.card p.card-ver { font-size: 1.4rem; }
+.card-selo {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: #E53935;
+    color: #fff;
+    font-size: 0.72rem;
+    font-weight: 700;
+    border-radius: 12px;
+    padding: 2px 8px;
+}
+
+.painel-bloco {
+    background: var(--white);
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 24px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+.painel-bloco h2 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 1.15rem;
+    font-weight: 600;
+    color: var(--dark-color);
+}
+.painel-bloco-sub { color: #666; font-size: 0.9rem; margin: 2px 0 12px; }
+
+.avaliar-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 0;
+    border-top: 1px solid #F0F0F0;
+}
+.avaliar-texto { display: flex; flex-direction: column; min-width: 0; }
+.avaliar-texto span { color: #666; font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.avaliar-acoes { display: flex; gap: 8px; flex-shrink: 0; }
+.btn-avaliar-vendedor, .btn-agora-nao {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 0 14px;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+}
+.btn-avaliar-vendedor { background: var(--primary-color); color: var(--white); border: none; }
+.btn-avaliar-vendedor:hover { background: var(--primary-dark); }
+.btn-agora-nao { background: none; border: 1px solid #E0E0E0; color: #666; }
+
+.vistos-lista {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 160px;
+    gap: 14px;
+    overflow-x: auto;
+    padding: 12px 2px 6px;
+    scroll-snap-type: x mandatory;
+}
+.visto-card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    text-decoration: none;
+    color: var(--text-color);
+    scroll-snap-align: start;
+}
+.visto-card img {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border-radius: 8px;
+    background: var(--light-color);
+}
+.visto-card strong { font-size: 0.9rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.visto-card span { font-size: 0.8rem; color: var(--dark-color); }
+
+@media (max-width: 768px) {
+    .main-content { padding: 14px; margin-top: 8px; }
+    .header h1 { font-size: 1.6rem; }
+    .info-cards { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .info-cards a.card { min-height: 112px; padding: 14px 8px 10px; }
+    .card i { font-size: 1.5rem; }
+    .card p { font-size: 1.6rem; }
+    .card p.card-ver { font-size: 1.2rem; }
+    .painel-bloco { padding: 16px; }
+    .vistos-lista { grid-auto-columns: 140px; }
+}
+
+@media (max-width: 420px) {
+    .avaliar-item { flex-direction: column; align-items: stretch; }
+    .avaliar-acoes > * { flex: 1; justify-content: center; }
+}

@@ -813,3 +813,7 @@ th:last-child {
 .filter-form-inline select {
     max-width: 100%;
 }
+
+/* Links dentro do aviso de lista vazia */
+.empty-state a { color: var(--dark-color); font-weight: 600; text-decoration: none; }
+.empty-state a:hover { text-decoration: underline; }

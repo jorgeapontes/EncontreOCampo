@@ -261,7 +261,7 @@ try {
                         <?php endforeach; ?>
                     </div>
                 <?php else: ?>
-                    <div class="empty-state"><p>Nenhuma compra ainda. Quando um vendedor aceitar a sua proposta, a compra aparece aqui.</p><p><a href="../anuncios">Ver anúncios</a> · <a href="minhas_propostas">Minhas propostas</a></p></div>
+                    <div class="empty-state"><p>Nenhuma compra ainda. Quando um vendedor aceitar a sua proposta, a compra aparece aqui.</p><p><a href="../anuncios">Ver anúncios</a> · <a href="meus_chats">Minhas conversas</a></p></div>
                 <?php endif; ?>
             </div>
         </section>

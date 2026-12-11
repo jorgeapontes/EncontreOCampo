@@ -18,10 +18,15 @@
  */
 
 if (!isset($nav_items)) {
+    // Menu único da área do comprador. Favoritos e conversas também abrem para
+    // vendedor e transportador: Painel, Chats e Perfil levam à área de quem está logado.
+    $nav_tipo = $_SESSION['usuario_tipo'] ?? 'comprador';
+    $nav_area = in_array($nav_tipo, ['vendedor', 'transportador'], true) ? "../$nav_tipo/" : '';
     $nav_items = [
+        ['key' => 'painel',   'label' => 'Painel',     'href' => $nav_area . 'dashboard'],
         ['key' => 'anuncios', 'label' => 'Anúncios',   'href' => '../anuncios'],
-        ['key' => 'painel',   'label' => 'Painel',     'href' => 'dashboard'],
-        ['key' => 'perfil',   'label' => 'Meu Perfil', 'href' => 'perfil'],
+        ['key' => 'chats',    'label' => 'Chats',      'href' => $nav_tipo === 'vendedor' ? '../vendedor/chats' : $nav_area . 'meus_chats'],
+        ['key' => 'perfil',   'label' => 'Meu Perfil', 'href' => $nav_area . 'perfil'],
     ];
 }
 

@@ -182,12 +182,6 @@ try {
 <body>
     <?php
     $active_nav = 'chats';
-    $nav_items = [
-        ['key' => 'anuncios', 'label' => 'Anúncios',   'href' => '../anuncios'],
-        ['key' => 'painel',   'label' => 'Painel',     'href' => 'dashboard'],
-        ['key' => 'chats',    'label' => 'Chats',      'href' => 'meus_chats'],
-        ['key' => 'perfil',   'label' => 'Meu Perfil', 'href' => 'perfil'],
-    ];
     require __DIR__ . '/includes/navbar.php';
     ?>
     <br>
@@ -283,7 +277,7 @@ try {
                                             <?php endif; ?>
                                         </div>
                                         <div class="conversa-data">
-                                            <i class="far fa-clock"></i> <?php echo $data_formatada; ?>
+                                            <?php if ($data_formatada): ?><i class="far fa-clock"></i> <?php echo $data_formatada; ?><?php endif; ?>
                                         </div>
                                     </div>
                                     

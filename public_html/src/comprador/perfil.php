@@ -160,7 +160,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // 3. Atualizar tabela COMPRADORES
             $sql_c = "UPDATE compradores SET 
                         nome_comercial = :nome_comercial,
-                        tipo_pessoa = :tipo_pessoa,
                         telefone1 = :tel1,
                         telefone2 = :tel2,
                         cip = :cip,
@@ -176,7 +175,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt_c = $conn->prepare($sql_c);
             $stmt_c->execute([
                 ':nome_comercial' => $_POST['nome_comercial'],
-                ':tipo_pessoa'    => $_POST['tipo_pessoa'],
                 ':tel1'           => $_POST['telefone1'],
                 ':tel2'           => $_POST['telefone2'],
                 ':cip'            => $_POST['cip'],
@@ -225,17 +223,11 @@ if (isset($_GET['success']) && $_GET['success'] == '1') {
     <link rel="stylesheet" href="../css/comprador/perfil.css">
     <link rel="shortcut icon" href="../../img/logo-nova-128.png" type="image/x-icon">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@100..900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@100..900&family=Zalando+Sans+SemiExpanded:wght@200..900&display=swap" rel="stylesheet">
 </head>
 <body>
     <?php
     $active_nav = 'perfil';
-    $nav_items = [
-        ['key' => 'anuncios', 'label' => 'Anúncios',   'href' => '../anuncios'],
-        ['key' => 'painel',   'label' => 'Painel',     'href' => 'dashboard'],
-        ['key' => 'chats',    'label' => 'Chats',      'href' => 'meus_chats'],
-        ['key' => 'perfil',   'label' => 'Meu Perfil', 'href' => 'perfil'],
-    ];
     require __DIR__ . '/includes/navbar.php';
     ?>
     <br>
@@ -276,7 +268,7 @@ if (isset($_GET['success']) && $_GET['success'] == '1') {
                     </div>
 
                     <div class="form-group">
-                        <label for="email" class="required">E-mail (Editável)</label>
+                        <label for="email" class="required">E-mail</label>
                         <input type="email" id="email" name="email" value="<?php echo htmlspecialchars($comprador_data['email']); ?>" required>
                     </div>
 
@@ -291,11 +283,8 @@ if (isset($_GET['success']) && $_GET['success'] == '1') {
                             <input type="text" value="<?php echo htmlspecialchars($comprador_data['cpf_cnpj']); ?>" disabled>
                         </div>
                         <div class="form-group">
-                            <label for="tipo_pessoa" class="required">Tipo</label>
-                            <select id="tipo_pessoa" name="tipo_pessoa" required>
-                                <option value="cpf" <?php echo $comprador_data['tipo_pessoa'] == 'cpf' ? 'selected' : ''; ?>>CPF</option>
-                                <option value="cnpj" <?php echo $comprador_data['tipo_pessoa'] == 'cnpj' ? 'selected' : ''; ?>>CNPJ</option>
-                            </select>
+                            <label>Tipo</label>
+                            <input type="text" value="<?php echo ($comprador_data['tipo_pessoa'] ?? '') === 'cnpj' ? 'CNPJ' : 'CPF'; ?>" disabled>
                         </div>
                     </div>
 
@@ -339,12 +328,41 @@ if (isset($_GET['success']) && $_GET['success'] == '1') {
                     <input type="hidden" id="numero_original" value="<?php echo htmlspecialchars($comprador_data['numero'] ?? ''); ?>">
 
                     <button type="submit" class="big-button"><i class="fas fa-save"></i> Salvar Alterações</button>
+
+                    <div class="delete-account-area">
+                        <a href="#" id="delete-account-link"><i class="fas fa-trash-alt"></i> Apagar minha conta</a>
+                    </div>
                 </div>
             </form>
         </section>
     </div>
 
+    <div id="delete-account-modal" role="dialog" aria-modal="true" aria-labelledby="delete-account-titulo">
+        <div>
+            <h3 id="delete-account-titulo"><i class="fas fa-exclamation-triangle"></i> Confirmar exclusão</h3>
+            <p>Tem certeza? Seus dados pessoais serão apagados e esta ação não pode ser desfeita.</p>
+            <div class="delete-account-modal-actions">
+                <button type="button" id="cancel-delete" class="btn-cancel-delete">Cancelar</button>
+                <form method="POST" action="deletar_conta" class="delete-account-form">
+                    <button type="submit" class="btn-confirm-delete">Sim, apagar</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <script>
+        // Modal de excluir conta
+        (function () {
+            const link = document.getElementById('delete-account-link');
+            const modal = document.getElementById('delete-account-modal');
+            if (!link || !modal) return;
+            const fechar = () => { modal.style.display = 'none'; };
+            link.addEventListener('click', (ev) => { ev.preventDefault(); modal.style.display = 'flex'; });
+            document.getElementById('cancel-delete').addEventListener('click', fechar);
+            modal.addEventListener('click', (ev) => { if (ev.target === modal) fechar(); });
+            document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') fechar(); });
+        })();
+
         // Preview da foto
         const fotoPerfilDisplay = document.querySelector('.foto-perfil-display');
         const fotoPerfilInput = document.getElementById('foto_perfil');

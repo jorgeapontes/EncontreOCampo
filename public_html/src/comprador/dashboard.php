@@ -153,12 +153,6 @@ try {
 <body>
     <?php
     $active_nav = 'painel';
-    $nav_items = [
-        ['key' => 'anuncios', 'label' => 'Anúncios',   'href' => '../anuncios'],
-        ['key' => 'painel',   'label' => 'Painel',     'href' => 'dashboard'],
-        ['key' => 'chats',    'label' => 'Chats',      'href' => 'meus_chats'],
-        ['key' => 'perfil',   'label' => 'Meu Perfil', 'href' => 'perfil'],
-    ];
     require __DIR__ . '/includes/navbar.php';
     ?>
     <br>
@@ -255,7 +249,7 @@ try {
             
             <a href="perfil">
                 <i class="fas fa-user-circle"></i>
-                <span>Dados</span>
+                <span>Meu Perfil</span>
             </a>
             
         </section>

@@ -84,14 +84,7 @@ try {
 </head>
 <body>
     <?php
-    $eh_vendedor = (($_SESSION['usuario_tipo'] ?? '') === 'vendedor');
     $active_nav = '';
-    $nav_items = [
-        ['key' => 'anuncios', 'label' => 'Anúncios',   'href' => '../anuncios'],
-        ['key' => 'painel',   'label' => 'Painel',     'href' => $eh_vendedor ? '../vendedor/dashboard.php' : 'dashboard'],
-        ['key' => 'chats',    'label' => 'Chats',      'href' => 'meus_chats'],
-        ['key' => 'perfil',   'label' => 'Meu Perfil', 'href' => $eh_vendedor ? '../vendedor/perfil.php' : 'perfil'],
-    ];
     require __DIR__ . '/includes/navbar.php';
     ?>
     <br>

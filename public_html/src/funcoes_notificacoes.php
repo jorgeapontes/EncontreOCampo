@@ -45,52 +45,7 @@ function buscarEmailUsuario($usuario_id) {
     }
 }
 
-// Função para notificar vendedor sobre nova proposta
-function notificarNovaProposta($vendedor_id, $produto_nome, $comprador_nome, $proposta_id) {
-    $mensagem = "Nova proposta recebida para '{$produto_nome}' de {$comprador_nome}";
-    $url = "src/vendedor/detalhes_proposta.php?id={$proposta_id}";
-    return criarNotificacao($vendedor_id, $mensagem, 'info', $url);
-}
 
-// Função para notificar comprador sobre resposta da proposta
-function notificarRespostaProposta($comprador_usuario_id, $produto_nome, $status, $proposta_comprador_id) {
-    // Mapear ações para textos amigáveis
-    $status_text = match($status) {
-        'aceitar' => 'aceita',
-        'recusar' => 'recusada', 
-        'contraproposta' => 'recebeu uma contraproposta',
-        default => 'atualizada'
-    };
-    
-    $mensagem = "Sua proposta para '{$produto_nome}' foi {$status_text}";
-    $url = "src/comprador/minhas_propostas.php";
-    
-    // Definir tipo de notificação baseado na ação
-    $tipo = match($status) {
-        'aceitar' => 'sucesso',
-        'recusar' => 'alerta',
-        'contraproposta' => 'info',
-        default => 'info'
-    };
-    
-    // Buscar email do comprador para enviar notificação
-    $usuario = buscarEmailUsuario($comprador_usuario_id);
-    
-    if ($usuario && $usuario['email']) {
-        // Enviar email de notificação
-        $assunto = "Proposta {$status_text} - {$produto_nome}";
-        $conteudo = "Sua proposta para o produto '{$produto_nome}' foi {$status_text} pelo vendedor.";
-        
-        enviarEmailNotificacao(
-            $usuario['email'], // Email correto do destinatário
-            $usuario['nome'],
-            $assunto,
-            $conteudo
-        );
-    }
-    
-    return criarNotificacao($comprador_usuario_id, $mensagem, $tipo, $url);
-}
 
 // Função para notificar sobre aprovação de cadastro
 function notificarAprovacaoCadastro($usuario_id, $tipo_usuario) {
@@ -116,29 +71,6 @@ function notificarAprovacaoCadastro($usuario_id, $tipo_usuario) {
     return criarNotificacao($usuario_id, $mensagem, 'sucesso', $url);
 }
 
-// Função para notificar vendedor sobre nova proposta
-function notificarNovaPropostaComEmail($vendedor_id, $produto_nome, $comprador_nome, $proposta_id) {
-    $mensagem = "Nova proposta recebida para '{$produto_nome}' de {$comprador_nome}";
-    $url = "src/vendedor/detalhes_proposta.php?id={$proposta_id}";
-    
-    // Buscar dados do vendedor para enviar email
-    $vendedor = buscarEmailUsuario($vendedor_id);
-    
-    if ($vendedor && $vendedor['email']) {
-        // Enviar email de notificação
-        $assunto = "Nova Proposta Recebida - {$produto_nome}";
-        $conteudo = "Você recebeu uma nova proposta para o produto '{$produto_nome}' do comprador {$comprador_nome}. Acesse sua conta para visualizar e responder.";
-        
-        enviarEmailNotificacao(
-            $vendedor['email'], // Email correto do destinatário
-            $vendedor['nome'],
-            $assunto,
-            $conteudo
-        );
-    }
-    
-    return criarNotificacao($vendedor_id, $mensagem, 'info', $url);
-}
 
 // Função para notificar transportador sobre resposta de proposta de frete
 function notificarRespostaPropostaFrete($transportador_usuario_id, $produto_nome, $status, $novo_valor = null) {
